@@ -4253,3 +4253,22 @@ input[type="search"]::-webkit-search-results-decoration {
 
 
 
+
+/* Landing header toggle over the bright sunrise Hero: frosted glass + brand blue (no crimson) */
+.sb-hero-toggle .p27-toggle,
+.sb-hero-toggle .t-toggle {
+  --p27-border: rgba(255, 255, 255, 0.85);
+  --p27-bg: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.2);
+}
+.sb-hero-toggle .p27-toggle[data-on="true"],
+.sb-hero-toggle .t-toggle[data-on="true"] {
+  border-color: rgba(2, 132, 199, 0.9);
+  background: linear-gradient(90deg, #0284C7, #5B6CF5);
+  box-shadow: 0 4px 14px -4px rgba(2, 132, 199, 0.45);
+}
+.sb-hero-toggle .p27-toggle:focus-visible,
+.sb-hero-toggle .t-toggle:focus-visible {
+  outline-color: #0284C7;
+}

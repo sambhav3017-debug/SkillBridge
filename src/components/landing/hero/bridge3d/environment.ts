@@ -3,8 +3,8 @@ import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { rng } from "./noise";
 
 /* -------------------------------------------------------------------------- */
-/*  Pastel Blue / Peach / Pink Sunrise Sky Dome (proper linear-to-sRGB!),      */
-/*  CC0 HDRI Environment Lighting, Deep Chasm Cloud Sea, & Futuristic City     */
+/*  Pastel Sunrise Sky Dome, CC0 HDRI Environment Lighting, Volumetric Chasm  */
+/*  Cloud Sea & Architectural Supertall Glass Skyline with Aerial Perspective */
 /* -------------------------------------------------------------------------- */
 
 export const SUN_DIR = new THREE.Vector3(0.74, 0.095, -0.66).normalize();
@@ -17,12 +17,6 @@ export interface SkyHandle {
   };
 }
 
-/**
- * Pastel sunrise sky dome color-matched directly to the reference image.
- * Converts target sRGB palette to linear space BEFORE #include <colorspace_fragment>
- * so there is ZERO double-gamma blowout — sky blue, rose-pink clouds, and warm
- * peach sunrise render richly and crisply behind the futuristic city and Hero text.
- */
 export function createSky(radius = 950): SkyHandle {
   const uniforms = {
     uTime: { value: 0 },
@@ -86,40 +80,36 @@ export function createSky(radius = 950): SkyHandle {
         float h = d.y;
         float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
 
-        // Exact reference sRGB colors properly converted to linear space
-        vec3 zenithBlue   = toLin(vec3(0.42, 0.63, 0.91)); // crisp pastel sky blue
-        vec3 upperBlue    = toLin(vec3(0.66, 0.79, 0.95)); // soft airy blue
-        vec3 midLavender  = toLin(vec3(0.83, 0.86, 0.96)); // delicate periwinkle
-        vec3 horizonPeach = toLin(vec3(0.99, 0.86, 0.72)); // warm golden peach sunrise
-        vec3 horizonPink  = toLin(vec3(0.94, 0.73, 0.85)); // pastel rose pink
-        vec3 chasmBlue    = toLin(vec3(0.71, 0.81, 0.94)); // soft atmospheric chasm blue
+        vec3 zenithBlue   = toLin(vec3(0.41, 0.62, 0.90));
+        vec3 upperBlue    = toLin(vec3(0.65, 0.78, 0.95));
+        vec3 midLavender  = toLin(vec3(0.83, 0.85, 0.96));
+        vec3 horizonPeach = toLin(vec3(0.99, 0.85, 0.70));
+        vec3 horizonPink  = toLin(vec3(0.94, 0.73, 0.85));
+        vec3 chasmMist    = toLin(vec3(0.76, 0.83, 0.94));
 
         vec3 col = mix(horizonPeach, midLavender, smoothstep(0.0, 0.17, h));
         col = mix(col, upperBlue, smoothstep(0.10, 0.32, h));
         col = mix(col, zenithBlue, smoothstep(0.28, 0.72, h));
 
-        // Cooler sky blue on upper-left behind Hero text, warmer peach/rose toward right skyline
         float rightWarmth = smoothstep(-0.28, 0.68, d.x);
         col = mix(col, mix(upperBlue, zenithBlue, 0.45), (1.0 - rightWarmth) * smoothstep(-0.02, 0.24, h) * 0.42);
 
-        // Soft rose-pink sunrise band across mid sky
         float pinkBand = exp(-pow((h - 0.13) / 0.10, 2.0));
         col = mix(col, horizonPink, pinkBand * (0.34 + 0.36 * rightWarmth));
 
-        // Below horizon: cool misty periwinkle chasm depth (gives cliffs & white hand great contrast!)
-        col = mix(col, chasmBlue, smoothstep(0.01, -0.22, h));
+        // Below-horizon soft sunlit chasm cloud mist
+        col = mix(col, mix(chasmMist, toLin(vec3(0.92, 0.84, 0.89)), rightWarmth * 0.45), smoothstep(0.01, -0.22, h));
 
-        // Painterly sunlit cumulus clouds in the upper sky dome
         if (h > -0.02) {
           float planeScale = 1.0 / (max(h, 0.05) + 0.16);
           vec2 uv = d.xz * planeScale * 0.38;
-          vec2 drift = vec2(uTime * 0.004, uTime * 0.001);
+          vec2 drift = vec2(uTime * 0.0035, uTime * 0.001);
 
           float c1 = fbm(uv * 1.15 + drift);
           float c2 = fbm(uv * 2.35 - drift * 1.4 + vec2(4.2, 2.8));
           float density = smoothstep(0.42, 0.74, c1 * 0.72 + c2 * 0.34);
 
-          float leftCalm = mix(0.45, 1.0, smoothstep(-0.42, 0.14, d.x));
+          float leftCalm = mix(0.42, 1.0, smoothstep(-0.42, 0.14, d.x));
           float horizonFade = smoothstep(-0.01, 0.05, h) * (1.0 - smoothstep(0.40, 0.75, h));
           density *= leftCalm * horizonFade;
 
@@ -127,18 +117,15 @@ export function createSky(radius = 950): SkyHandle {
           float rimLight = clamp((c1 - litSample) * 2.8 + 0.52, 0.0, 1.0);
 
           vec3 cloudShadow = mix(toLin(vec3(0.67, 0.74, 0.89)), toLin(vec3(0.86, 0.71, 0.83)), rightWarmth);
-          vec3 cloudLit    = mix(toLin(vec3(0.99, 0.96, 0.95)), toLin(vec3(1.00, 0.89, 0.76)), pow(sunDot, 1.8));
+          vec3 cloudLit    = mix(toLin(vec3(0.99, 0.96, 0.95)), toLin(vec3(1.00, 0.89, 0.75)), pow(sunDot, 1.8));
           vec3 cloudCol    = mix(cloudShadow, cloudLit, rimLight);
-
-          // Warm golden sunrise rim along cloud edges near sun
           cloudCol += toLin(vec3(1.0, 0.86, 0.68)) * pow(sunDot, 4.0) * (1.0 - density * 0.45) * 0.22;
 
           col = mix(col, cloudCol, density * 0.82);
         }
 
-        // Controlled golden sunrise glow behind the futuristic city (never clips the skyline to white!)
         vec3 sunWarm = toLin(vec3(1.0, 0.90, 0.72));
-        col += sunWarm * (pow(sunDot, 8.0) * 0.22 + pow(sunDot, 48.0) * 0.36 + pow(sunDot, 420.0) * 0.72);
+        col += sunWarm * (pow(sunDot, 7.0) * 0.24 + pow(sunDot, 44.0) * 0.38 + pow(sunDot, 380.0) * 0.75);
 
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
@@ -167,12 +154,12 @@ export async function loadSunriseEnv(
   hdrTex.mapping = THREE.EquirectangularReflectionMapping;
   const envRT = pmrem.fromEquirectangular(hdrTex);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.58;
+  scene.environmentIntensity = 0.62;
   return { envRT, hdrTex, pmrem };
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Deep Chasm Cloud Sea (strictly below cliff rim y < -1.8)                   */
+/*  Deep Chasm Cloud Sea                                                       */
 /* -------------------------------------------------------------------------- */
 
 function makeChasmPuffTexture(seed: number, size = 256): THREE.CanvasTexture {
@@ -183,15 +170,15 @@ function makeChasmPuffTexture(seed: number, size = 256): THREE.CanvasTexture {
   const r = rng(seed);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  for (let i = 0; i < 34; i++) {
-    const px = canvas.width * (0.16 + 0.68 * r());
-    const arch = Math.sin(((px / canvas.width - 0.16) / 0.68) * Math.PI);
-    const py = canvas.height * (0.64 - arch * 0.28 * r());
-    const pr = canvas.height * (0.16 + 0.22 * r() * (0.45 + arch * 0.55));
+  for (let i = 0; i < 38; i++) {
+    const px = canvas.width * (0.15 + 0.7 * r());
+    const arch = Math.sin(((px / canvas.width - 0.15) / 0.7) * Math.PI);
+    const py = canvas.height * (0.64 - arch * 0.30 * r());
+    const pr = canvas.height * (0.16 + 0.23 * r() * (0.45 + arch * 0.55));
     const g = ctx.createRadialGradient(px, py, 0, px, py, pr);
-    g.addColorStop(0, "rgba(255, 248, 244, 0.44)");
-    g.addColorStop(0.55, "rgba(224, 228, 246, 0.20)");
-    g.addColorStop(1, "rgba(195, 212, 238, 0)");
+    g.addColorStop(0, "rgba(255, 248, 242, 0.5)");
+    g.addColorStop(0.55, "rgba(232, 228, 246, 0.24)");
+    g.addColorStop(1, "rgba(198, 212, 238, 0)");
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(px, py, pr, 0, Math.PI * 2);
@@ -200,9 +187,9 @@ function makeChasmPuffTexture(seed: number, size = 256): THREE.CanvasTexture {
 
   ctx.globalCompositeOperation = "source-atop";
   const under = ctx.createLinearGradient(0, canvas.height * 0.25, 0, canvas.height);
-  under.addColorStop(0, "rgba(255, 242, 232, 0)");
-  under.addColorStop(0.55, "rgba(155, 178, 218, 0.48)");
-  under.addColorStop(1, "rgba(122, 150, 200, 0.78)");
+  under.addColorStop(0, "rgba(255, 240, 228, 0)");
+  under.addColorStop(0.55, "rgba(162, 180, 218, 0.45)");
+  under.addColorStop(1, "rgba(130, 154, 200, 0.74)");
   ctx.fillStyle = under;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -259,20 +246,18 @@ export function createChasmClouds(quality: "high" | "low") {
     items.push({ mesh: m, speed, baseX: x, span });
   };
 
-  // Billowing sunlit cloud sea filling the deep chasm well below the bridge
-  const deepCount = quality === "high" ? 28 : 15;
+  const deepCount = quality === "high" ? 30 : 16;
   for (let i = 0; i < deepCount; i++) {
-    const z = -22 + r() * 20;
-    const y = -2.4 - r() * 4.5 + z * 0.04;
-    const tint = r() > 0.45 ? "#f4e6ef" : "#cddcf3";
-    add(-13 + r() * 30, y, z, 6.2 + r() * 8.5, 0.34 + r() * 0.24, 0.08 + r() * 0.1, 34, tint);
+    const z = -24 + r() * 21;
+    const y = -2.3 - r() * 4.4 + z * 0.04;
+    const tint = r() > 0.42 ? "#f6e7ee" : "#d0def4";
+    add(-13 + r() * 30, y, z, 6.4 + r() * 8.6, 0.36 + r() * 0.24, 0.07 + r() * 0.09, 34, tint);
   }
 
-  // Warm peach-tinted mist layer tucked under the robotic bridge
-  const midCount = quality === "high" ? 9 : 5;
+  const midCount = quality === "high" ? 10 : 5;
   for (let i = 0; i < midCount; i++) {
-    const z = -4.5 + r() * 4.0;
-    add(-1.2 + r() * 4.8, -2.0 - r() * 1.6, z, 3.2 + r() * 3.6, 0.24 + r() * 0.18, 0.12 + r() * 0.08, 16, "#f7e7e0");
+    const z = -4.8 + r() * 4.2;
+    add(-1.4 + r() * 5.2, -1.95 - r() * 1.5, z, 3.4 + r() * 3.6, 0.25 + r() * 0.18, 0.1 + r() * 0.07, 16, "#faeae2");
   }
 
   const update = (dt: number) => {
@@ -286,193 +271,355 @@ export function createChasmClouds(quality: "high" | "low") {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Futuristic Reflective Glass Skyline & Elevated Curved Skyway               */
+/*  Architectural Supertall Curtain-Wall Glass Skyline & Perspective Viaduct   */
+/*  (Replaces low-poly 6-sided cones & lollipop balls with realistic modern    */
+/*   glass skyscrapers + true sunrise atmospheric aerial perspective!)         */
 /* -------------------------------------------------------------------------- */
 
-function makeWindowEmissiveTex(): THREE.CanvasTexture {
-  const w = 128;
+function makeCurtainWallTextures() {
+  const w = 256;
   const h = 512;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(0, 0, w, h);
-  const r = rng(404);
-  for (let y = 6; y < h; y += 9) {
-    for (let x = 4; x < w; x += 8) {
+
+  // 1. Albedo: architectural blue-silver glass panels, spandrel floor bands & mechanical sky-lobbies
+  const diffC = document.createElement("canvas");
+  diffC.width = w;
+  diffC.height = h;
+  const dCtx = diffC.getContext("2d")!;
+  const grad = dCtx.createLinearGradient(0, h, 0, 0);
+  grad.addColorStop(0, "#7b8fb2");
+  grad.addColorStop(0.5, "#9cb1d2");
+  grad.addColorStop(0.88, "#c9d5ea");
+  grad.addColorStop(1, "#eadad8");
+  dCtx.fillStyle = grad;
+  dCtx.fillRect(0, 0, w, h);
+
+  const r = rng(812);
+  // Subtle individual glass pane reflectance variation
+  for (let y = 0; y < h; y += 8) {
+    for (let x = 0; x < w; x += 16) {
       const v = r();
-      if (v > 0.58) {
-        const a = 0.26 + (v - 0.58) * 1.7;
-        ctx.fillStyle = `rgba(255, ${212 + Math.floor(r() * 32)}, ${168 + Math.floor(r() * 52)}, ${a.toFixed(2)})`;
-        ctx.fillRect(x, y, 5, 4);
+      dCtx.fillStyle = v > 0.5 ? `rgba(255,248,242,${(v - 0.5) * 0.22})` : `rgba(65,85,125,${(0.5 - v) * 0.22})`;
+      dCtx.fillRect(x, y, 15, 7);
+    }
+  }
+  // Horizontal floor-slab spandrels & occasional mechanical louvre floors
+  for (let y = 0; y < h; y += 8) {
+    const isMech = y % 128 === 0;
+    dCtx.fillStyle = isMech ? "rgba(52, 66, 94, 0.62)" : "rgba(58, 74, 104, 0.32)";
+    dCtx.fillRect(0, y, w, isMech ? 4 : 1.5);
+  }
+  // Vertical aluminum Curtain-Wall mullions
+  for (let x = 0; x < w; x += 16) {
+    const major = x % 64 === 0;
+    dCtx.fillStyle = major ? "rgba(218, 226, 240, 0.55)" : "rgba(64, 80, 112, 0.30)";
+    dCtx.fillRect(x, 0, major ? 2 : 1, h);
+  }
+
+  // 2. Normal map: crisp 3D recessed glass panes & extruded mullions
+  const norC = document.createElement("canvas");
+  norC.width = w;
+  norC.height = h;
+  const nCtx = norC.getContext("2d")!;
+  nCtx.fillStyle = "rgb(128,128,255)";
+  nCtx.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 16) {
+    nCtx.fillStyle = "rgb(168,128,255)";
+    nCtx.fillRect(x, 0, 1, h);
+    nCtx.fillStyle = "rgb(92,128,255)";
+    nCtx.fillRect(x + 1, 0, 1, h);
+  }
+  for (let y = 0; y < h; y += 8) {
+    nCtx.fillStyle = "rgb(128,162,255)";
+    nCtx.fillRect(0, y, w, 1);
+    nCtx.fillStyle = "rgb(128,96,255)";
+    nCtx.fillRect(0, y + 1, w, 1);
+  }
+
+  // 3. Emissive interior warm office floorplates (subtle golden sunrise interior glow)
+  const emC = document.createElement("canvas");
+  emC.width = w;
+  emC.height = h;
+  const eCtx = emC.getContext("2d")!;
+  eCtx.fillStyle = "#000000";
+  eCtx.fillRect(0, 0, w, h);
+  for (let y = 2; y < h; y += 8) {
+    if (y % 128 === 0) continue;
+    for (let x = 2; x < w; x += 16) {
+      const v = r();
+      if (v > 0.64) {
+        const a = 0.18 + (v - 0.64) * 1.4;
+        eCtx.fillStyle = `rgba(255, ${214 + Math.floor(r() * 28)}, ${168 + Math.floor(r() * 45)}, ${a.toFixed(2)})`;
+        eCtx.fillRect(x, y, 12, 4);
       }
     }
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+
+  const diff = new THREE.CanvasTexture(diffC);
+  diff.colorSpace = THREE.SRGBColorSpace;
+  diff.wrapS = diff.wrapT = THREE.RepeatWrapping;
+
+  const nor = new THREE.CanvasTexture(norC);
+  nor.wrapS = nor.wrapT = THREE.RepeatWrapping;
+
+  const em = new THREE.CanvasTexture(emC);
+  em.colorSpace = THREE.SRGBColorSpace;
+  em.wrapS = em.wrapT = THREE.RepeatWrapping;
+
+  return { diff, nor, em };
 }
 
-function makeArchitecturalGlassTex(): THREE.CanvasTexture {
-  const w = 128;
-  const h = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  const g = ctx.createLinearGradient(0, h, 0, 0);
-  g.addColorStop(0, "#4c5c82");
-  g.addColorStop(0.45, "#7489b3");
-  g.addColorStop(0.82, "#b5c5e0");
-  g.addColorStop(1, "#e8d8dc");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-
-  ctx.fillStyle = "rgba(28, 38, 64, 0.42)";
-  for (let x = 0; x < w; x += 10) ctx.fillRect(x, 0, 1.5, h);
-  for (let y = 0; y < h; y += 9) ctx.fillRect(0, y, w, 1);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+/** Injects atmospheric sunrise aerial perspective so distant skyscrapers sit miles away in golden mist. */
+function applyAerialPerspective(
+  mat: THREE.MeshPhysicalMaterial,
+  key: string,
+  hazeHex: string,
+  baseY: number,
+  hazeStrength: number,
+) {
+  const uHazeCol = { value: new THREE.Color(hazeHex) };
+  mat.customProgramCacheKey = () => `sb-skyline-aerial-${key}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uHazeCol = uHazeCol;
+    shader.uniforms.uCityBaseY = { value: baseY };
+    shader.uniforms.uHazeStrength = { value: hazeStrength };
+    shader.uniforms.uCitySunDir = { value: SUN_DIR.clone() };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCityWorldPos;\nvarying vec3 vCityWorldNormal;")
+      .replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>
+         vCityWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+         vCityWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+         uniform vec3 uHazeCol;
+         uniform float uCityBaseY;
+         uniform float uHazeStrength;
+         uniform vec3 uCitySunDir;
+         varying vec3 vCityWorldPos;
+         varying vec3 vCityWorldNormal;`,
+      )
+      .replace(
+        "#include <dithering_fragment>",
+        `#include <dithering_fragment>
+         // Lower floors melt completely into the warm sunrise cloud horizon; upper glass catches crisp golden rim
+         // Directional sunrise key: sun-facing facets warm gold, shadow facets cool sky-blue
+         float sunFacing = max(dot(normalize(vCityWorldNormal), normalize(uCitySunDir)), 0.0);
+         float skyFacing = clamp(normalize(vCityWorldNormal).y * 0.5 + 0.5, 0.0, 1.0);
+         vec3 keyTint = mix(vec3(0.84, 0.89, 1.0), vec3(1.16, 1.03, 0.88), smoothstep(0.05, 0.75, sunFacing));
+         gl_FragColor.rgb *= keyTint * mix(0.94, 1.04, skyFacing);
+         gl_FragColor.rgb += vec3(1.0, 0.84, 0.62) * pow(sunFacing, 6.0) * 0.08;
+         float hAboveBase = clamp((vCityWorldPos.y - uCityBaseY) / 56.0, 0.0, 1.0);
+         float baseMist = pow(1.0 - smoothstep(0.08, 0.72, hAboveBase), 1.45) * 0.96;
+         float distMist = clamp((-vCityWorldPos.z - 190.0) / 210.0, 0.0, 1.0) * uHazeStrength;
+         float totalMist = clamp(baseMist + distMist * (1.0 - baseMist * 0.5), 0.0, 0.97);
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, uHazeCol, totalMist);`,
+      );
+  };
 }
 
 export function createCity(quality: "high" | "low") {
   const group = new THREE.Group();
-  group.name = "futuristic-city";
+  group.name = "architectural-glass-skyline";
 
-  const winTex = makeWindowEmissiveTex();
-  const glassTex = makeArchitecturalGlassTex();
+  const { diff, nor, em } = makeCurtainWallTextures();
 
-  // Deeper slate-sapphire glass values so towers read crisply against the golden-peach sunrise!
-  const glassLight = new THREE.MeshPhysicalMaterial({
-    map: glassTex,
-    color: new THREE.Color("#9fb4d8"),
-    metalness: 0.65,
-    roughness: 0.16,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.14,
-    emissive: new THREE.Color("#ffcf98"),
-    emissiveMap: winTex,
-    emissiveIntensity: 0.48,
-    envMapIntensity: 1.2,
-  });
-
-  const glassCool = glassLight.clone();
-  glassCool.color = new THREE.Color("#7c91ba");
-  glassCool.metalness = 0.72;
-
-  const whiteTrim = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#e8edf5"),
-    roughness: 0.28,
-    metalness: 0.15,
-    clearcoat: 0.55,
-  });
-
-  const cyanRibbon = new THREE.MeshBasicMaterial({
-    color: new THREE.Color("#72e4ff"),
-  });
-
-  const warmBeacon = new THREE.MeshBasicMaterial({
-    color: new THREE.Color("#ffdca8"),
-  });
-
-  const r = rng(2026);
-  // Proportioned gracefully below the top-right header controls with warm sunrise distance depth
-  const baseY = -30;
-  const centerX = 116;
+  const baseY = -54;
+  const centerX = 114;
   const cityZ = -275;
 
-  const addSpireTower = (x: number, z: number, radius: number, height: number, sides: number, mat: THREE.Material) => {
-    const g = new THREE.CylinderGeometry(radius * 0.15, radius, height, sides);
-    const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+  const glassPrimary = new THREE.MeshPhysicalMaterial({
+    map: diff,
+    normalMap: nor,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    color: new THREE.Color("#b8cae4"),
+    metalness: 0.58,
+    roughness: 0.16,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.12,
+    emissive: new THREE.Color("#ffd5a4"),
+    emissiveMap: em,
+    emissiveIntensity: 0.42,
+    envMapIntensity: 1.25,
+    fog: false,
+  });
+  applyAerialPerspective(glassPrimary, "primary", "#efd8df", baseY, 0.42);
+
+  const glassSecondary = glassPrimary.clone();
+  glassSecondary.color = new THREE.Color("#9db2d4");
+  glassSecondary.metalness = 0.65;
+  applyAerialPerspective(glassSecondary, "secondary", "#ebd7e2", baseY, 0.55);
+
+  const mullionMetal = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color("#e8ecf4"),
+    metalness: 0.5,
+    roughness: 0.25,
+    clearcoat: 0.6,
+    fog: false,
+  });
+  applyAerialPerspective(mullionMetal, "mullion", "#f2dfe2", baseY, 0.45);
+
+  const scaleUV = (geo: THREE.BufferGeometry, sx: number, sy: number) => {
+    const uv = geo.getAttribute("uv") as THREE.BufferAttribute | undefined;
+    if (!uv) return;
     for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, uv.getX(i) * (radius / 3.0), uv.getY(i) * (height / 24));
+      uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy);
     }
+  };
+
+  // 1. Landmark Supertall Tapered Crystalline Tower (multi-tier chamfered octagonal setbacks + slender architectural spire)
+  const buildLandmarkSupertall = (x: number, z: number, baseW: number, totalH: number, mat: THREE.Material) => {
+    const tiers = [
+      { hFrac: 0.36, r0: 1.0, r1: 0.86 },
+      { hFrac: 0.28, r0: 0.82, r1: 0.66 },
+      { hFrac: 0.22, r0: 0.62, r1: 0.44 },
+      { hFrac: 0.14, r0: 0.40, r1: 0.22 },
+    ];
+    let yCur = baseY;
+    tiers.forEach((t, idx) => {
+      const th = totalH * t.hFrac;
+      const g = new THREE.CylinderGeometry(baseW * t.r1, baseW * t.r0, th, 8);
+      g.rotateY(Math.PI / 8 + idx * 0.04);
+      scaleUV(g, (baseW * t.r0) / 3.2, th / 16);
+      const m = new THREE.Mesh(g, mat);
+      m.position.set(x, yCur + th * 0.5, z);
+      group.add(m);
+
+      // Architectural setback crown collar + vertical corner fin ribs
+      const collar = new THREE.Mesh(
+        new THREE.CylinderGeometry(baseW * t.r1 * 1.03, baseW * t.r1 * 1.03, 0.45, 8),
+        mullionMetal,
+      );
+      collar.rotation.y = Math.PI / 8 + idx * 0.04;
+      collar.position.set(x, yCur + th, z);
+      group.add(collar);
+      yCur += th;
+    });
+
+    // Slender architectural lattice mast (no cartoon lollipop sphere!)
+    const mastH = totalH * 0.16;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, baseW * 0.11, mastH, 8), mullionMetal);
+    mast.position.set(x, yCur + mastH * 0.5, z);
+    group.add(mast);
+  };
+
+  // 2. Sleek Curved / Tapered Sail Glass Skyscraper (inspired by Bahrain WTC / Shanghai Tower)
+  const buildSailSkyscraper = (x: number, z: number, w: number, d: number, ht: number, rotY: number, mat: THREE.Material) => {
+    const g = new THREE.CylinderGeometry(w * 0.46, w * 0.72, ht, 24, 6);
+    g.scale(1, 1, d / w);
+    // Gentle architectural twist from podium to crown
+    const pos = g.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const py = pos.getY(i);
+      const frac = (py + ht * 0.5) / ht;
+      const ang = frac * 0.36;
+      const px = pos.getX(i);
+      const pz = pos.getZ(i);
+      pos.setX(i, px * Math.cos(ang) - pz * Math.sin(ang));
+      pos.setZ(i, px * Math.sin(ang) + pz * Math.cos(ang));
+    }
+    g.computeVertexNormals();
+    scaleUV(g, w / 3.0, ht / 16);
     const m = new THREE.Mesh(g, mat);
-    m.position.set(x, baseY + height * 0.5, z);
+    m.position.set(x, baseY + ht * 0.5, z);
+    m.rotation.y = rotY;
     group.add(m);
 
-    const needleH = height * 0.25;
-    const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.18, radius * 0.14, needleH, 8), whiteTrim);
-    needle.position.set(x, baseY + height + needleH * 0.5, z);
-    group.add(needle);
-
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), cyanRibbon);
-    tip.position.set(x, baseY + height + needleH, z);
-    group.add(tip);
+    // Angled architectural crown fin
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.38, w * 0.46, 1.4, 24), mullionMetal);
+    crown.scale.set(1, 1, d / w);
+    crown.position.set(x, baseY + ht + 0.5, z);
+    crown.rotation.y = rotY + 0.36;
+    group.add(crown);
   };
 
-  const addSteppedTower = (x: number, z: number, wd: number, ht: number, mat: THREE.Material) => {
-    const tiers = 2 + Math.floor(r() * 2);
-    let curY = baseY;
-    for (let t = 0; t < tiers; t++) {
-      const frac = 1 - t * 0.24;
-      const tierH = ht * (t === 0 ? 0.58 : t === 1 ? 0.28 : 0.18);
-      const geo = new THREE.BoxGeometry(wd * frac, tierH, wd * frac * (0.72 + r() * 0.35));
-      const uv = geo.getAttribute("uv") as THREE.BufferAttribute;
-      for (let i = 0; i < uv.count; i++) {
-        uv.setXY(i, uv.getX(i) * (wd * frac / 5.5), uv.getY(i) * (tierH / 22));
-      }
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(x, curY + tierH * 0.5, z);
-      group.add(mesh);
+  // 3. Modern Chamfered Setback Office High-Rise with Vertical Mullion Fins
+  const buildModernHighRise = (x: number, z: number, wd: number, dp: number, ht: number, mat: THREE.Material, rVal: number) => {
+    const podiumH = ht * 0.62;
+    const upperH = ht * 0.38;
+    const g1 = new THREE.BoxGeometry(wd, podiumH, dp);
+    scaleUV(g1, wd / 4.5, podiumH / 16);
+    const m1 = new THREE.Mesh(g1, mat);
+    m1.position.set(x, baseY + podiumH * 0.5, z);
+    group.add(m1);
 
-      if (t === 0) {
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(wd * frac * 1.03, 0.38, wd * frac * 0.8), cyanRibbon);
-        rib.position.set(x, curY + tierH - 0.4, z);
-        group.add(rib);
-      }
-      curY += tierH;
-    }
+    // Offset upper glass volume (realistic contemporary architectural massing)
+    const offX = (rVal - 0.5) * wd * 0.16;
+    const g2 = new THREE.BoxGeometry(wd * 0.78, upperH, dp * 0.82);
+    scaleUV(g2, (wd * 0.78) / 4.5, upperH / 16);
+    const m2 = new THREE.Mesh(g2, mat);
+    m2.position.set(x + offX, baseY + podiumH + upperH * 0.5, z);
+    group.add(m2);
+
+    // Clean roof mechanical parapet frame
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(wd * 0.8, 0.7, dp * 0.84), mullionMetal);
+    parapet.position.set(x + offX, baseY + ht + 0.35, z);
+    group.add(parapet);
   };
 
-  // Iconic centerpiece futuristic crystalline spire cluster (gracefully framed below header icons!)
-  addSpireTower(centerX, cityZ - 8, 6.8, 66, 6, glassLight);
-  addSpireTower(centerX - 15, cityZ + 12, 5.2, 50, 8, glassCool);
-  addSpireTower(centerX + 16, cityZ + 6, 5.6, 54, 6, glassLight);
-  addSteppedTower(centerX - 28, cityZ + 22, 8.8, 38, glassCool);
-  addSteppedTower(centerX + 30, cityZ + 18, 9.6, 42, glassLight);
+  // Curated skyline composition: bases extend deep into the horizon cloud sea while tops stay below header icons
+  buildLandmarkSupertall(centerX + 2, cityZ - 10, 7.6, 92, glassPrimary);
+  buildSailSkyscraper(centerX + 18, cityZ + 4, 6.4, 4.0, 78, -0.35, glassPrimary);
+  buildSailSkyscraper(centerX - 13, cityZ + 10, 5.8, 3.8, 72, 0.42, glassSecondary);
+  buildModernHighRise(centerX - 26, cityZ + 18, 9.4, 7.0, 60, glassSecondary, 0.25);
+  buildModernHighRise(centerX + 32, cityZ + 14, 10.0, 7.4, 65, glassPrimary, 0.75);
 
-  const extraCount = quality === "high" ? 28 : 16;
+  const r = rng(2026);
+  const extraCount = quality === "high" ? 26 : 15;
   for (let i = 0; i < extraCount; i++) {
-    const spread = (r() - 0.38) * 106;
+    const spread = (r() - 0.38) * 108;
     const x = centerX + spread;
-    const z = cityZ - 35 + r() * 80;
-    const distNorm = Math.min(1, Math.abs(x - centerX) / 68);
-    const ht = 20 + (1 - distNorm * 0.65) * 30 * r();
-    const mat = r() > 0.5 ? glassLight : glassCool;
-    if (r() > 0.65) {
-      addSpireTower(x, z, 2.8 + r() * 2.6, ht, 6, mat);
+    const z = cityZ - 42 + r() * 82;
+    const distNorm = Math.min(1, Math.abs(x - centerX) / 70);
+    const ht = 40 + (1 - distNorm * 0.55) * 30 * r();
+    const mat = z < cityZ ? glassSecondary : glassPrimary;
+    const pick = r();
+    if (pick > 0.74) {
+      buildSailSkyscraper(x, z, 3.8 + r() * 2.4, 2.4 + r() * 1.6, ht * 1.05, r() * Math.PI, mat);
     } else {
-      addSteppedTower(x, z, 5.0 + r() * 4.5, ht, mat);
+      buildModernHighRise(x, z, 5.2 + r() * 4.4, 4.2 + r() * 3.4, ht, mat, r());
     }
   }
 
-  // Graceful elevated futuristic curved skyway sweeping out of the right plateau into the city
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(centerX - 66, baseY + 25.5, cityZ + 135),
-    new THREE.Vector3(centerX - 38, baseY + 24.0, cityZ + 96),
-    new THREE.Vector3(centerX - 8, baseY + 22.8, cityZ + 58),
-    new THREE.Vector3(centerX + 24, baseY + 23.4, cityZ + 20),
-    new THREE.Vector3(centerX + 62, baseY + 25.0, cityZ - 26),
-  ]);
-  const deckGeo = new THREE.TubeGeometry(curve, 72, 1.85, 10, false);
-  const deck = new THREE.Mesh(deckGeo, whiteTrim);
-  deck.scale.y = 0.34;
+  // Sweeping 3D perspective elevated transit skyway receding smoothly from mid-ground into the downtown core
+  const midViaductY = -13.0;
+  const viaductPts = [
+    new THREE.Vector3(44, -16.5, -145),
+    new THREE.Vector3(64, -14.8, -178),
+    new THREE.Vector3(88, -12.6, -214),
+    new THREE.Vector3(108, -11.0, -245),
+    new THREE.Vector3(136, -9.5, -278),
+  ];
+  const localViaductCurve = new THREE.CatmullRomCurve3(
+    viaductPts.map((p) => new THREE.Vector3(p.x, (p.y - midViaductY) / 0.28, p.z)),
+  );
+  const deckGeo = new THREE.TubeGeometry(localViaductCurve, 72, 1.45, 12, false);
+  const deck = new THREE.Mesh(deckGeo, mullionMetal);
+  deck.scale.y = 0.28;
+  deck.position.y = midViaductY;
   group.add(deck);
 
-  const railCurveL = new THREE.CatmullRomCurve3(
-    curve.getPoints(36).map((p) => p.clone().add(new THREE.Vector3(-1.3, 0.72, 0))),
-  );
-  const railCurveR = new THREE.CatmullRomCurve3(
-    curve.getPoints(36).map((p) => p.clone().add(new THREE.Vector3(1.3, 0.72, 0))),
-  );
-  group.add(new THREE.Mesh(new THREE.TubeGeometry(railCurveL, 64, 0.24, 6, false), cyanRibbon));
-  group.add(new THREE.Mesh(new THREE.TubeGeometry(railCurveR, 64, 0.22, 6, false), warmBeacon));
+  const curve = new THREE.CatmullRomCurve3(viaductPts);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color("#ffe5c2"),
+    transparent: true,
+    opacity: 0.72,
+  });
+  const lightRibbon = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.28, 6, false), glowMat);
+  lightRibbon.position.y = 0.36;
+  group.add(lightRibbon);
 
-  return { group, textures: [winTex, glassTex] };
+  // Slender tapered architectural support piers grounding the viaduct into the cloud sea
+  for (const frac of [0.18, 0.42, 0.66, 0.88]) {
+    const p = curve.getPoint(frac);
+    const pierH = p.y - (baseY - 6);
+    const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.75, pierH, 10), mullionMetal);
+    pier.position.set(p.x, p.y - pierH * 0.5 - 0.3, p.z);
+    group.add(pier);
+  }
+
+  return { group, textures: [diff, nor, em] };
 }

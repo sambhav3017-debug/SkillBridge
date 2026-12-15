@@ -154,16 +154,16 @@ export const translations: Record<Language, Translations> = {
       titleLine2Our: "Our",
       titleLine2Bridge: "Bridge.",
       description:
-        "SkillBridge connects students, industry and academia to build real skills, create opportunities and shape a better tomorrow.",
+        "Students, colleges and companies on one platform. Learn on real projects, get feedback from people who do the work, and get hired for what you build.",
       getStarted: "Get Started",
       watchStory: "Watch the story",
     },
     opportunities: {
       badge: "DISCOVER YOUR NEXT OPPORTUNITY",
-      title: "Four Pathways to",
-      titleAccent: "Accelerate Forward",
+      title: "Four ways",
+      titleAccent: "to get started",
       subtitle:
-        "Select a pathway to inspect real project scopes, research fellowships, direct mentorship, and fast-track hiring pipelines.",
+        "Pick a path to see what it involves: industry projects, research with faculty, one-on-one mentoring, or a direct route to interviews.",
       capstonesTitle: "Industry Capstones",
       capstonesDesc:
         "Tackle verified engineering briefs submitted by top tech teams with structured milestone evaluations.",
@@ -182,20 +182,20 @@ export const translations: Record<Language, Translations> = {
       title: "Turn Skills into",
       titleAccent: "Real Projects",
       subtitle:
-        "Practical execution, cross-disciplinary collaboration, and production commits help you prove real-world engineering mastery.",
+        "Courses tell employers what you studied. Projects show them what you can do. Each track below is built around work you can put in front of a hiring team.",
     },
     ecosystem: {
       badge: "ONE CONNECTED ECOSYSTEM",
-      title: "Three Words,",
-      titleAccent: "One Unified Network",
+      title: "Three Worlds,",
+      titleAccent: "One Network",
       subtitle:
-        "SkillBridge replaces isolated silos with a continuous triangular bridge. Every project, curriculum, and recruitment drive strengthens the collective momentum of the entire community.",
+        "Students, colleges and companies usually work in separate systems. SkillBridge puts them in the same place, so projects, coursework and hiring line up.",
       studentTitle: "Students",
-      studentRole: "Learners & Future Innovators",
+      studentRole: "Learners building their first portfolio",
       academiaTitle: "Academia",
-      academiaRole: "Educators, Mentors & Research Labs",
+      academiaRole: "Faculty, mentors and research labs",
       industryTitle: "Industry",
-      industryRole: "Enterprises & Leading Tech Companies",
+      industryRole: "Companies hiring and sponsoring projects",
       enterStudentPortal: "Enter Student Portal",
       enterAcademiaPortal: "Enter Academia Portal",
       enterIndustryPortal: "Enter Industry Portal",
@@ -205,27 +205,27 @@ export const translations: Record<Language, Translations> = {
       title: "From Progress to",
       titleAccent: "Possibility",
       subtitle:
-        "Track your verified growth across 5 progressive milestones designed to transform curiosity into career leadership.",
+        "Five stages, from figuring out where you stand to walking into an interview with work to show.",
     },
     outcomes: {
-      badge: "VERIFIED IMPACT",
-      title: "Real Outcomes,",
+      badge: "WHAT YOU GET",
+      title: "Real Work,",
       titleAccent: "Real Connections",
       subtitle:
-        "See how students, academic institutions, and global tech leaders thrive across our shared network.",
+        "What students, colleges and companies each get out of SkillBridge, and the partners already on board.",
     },
     closingCta: {
       badge: "BUILD WHAT COMES NEXT",
-      titleLine1: "Your Future Is Built",
-      titleLine2: "One Skill at a Time.",
+      titleLine1: "Your career is built",
+      titleLine2: "one skill at a time.",
       subtitle:
-        "Whether you're a student building your first repo, a faculty member mentoring innovators, or an enterprise hiring talent, SkillBridge is where progress connects.",
-      primaryBtn: "Get Started Now",
-      secondaryBtn: "Explore All Portals",
+        "Whether you're shipping your first project, mentoring a student team, or looking for your next hire, there's a place for you here.",
+      primaryBtn: "Create a free account",
+      secondaryBtn: "Browse portals",
     },
     footer: {
       tagline:
-        "The unified platform connecting students, university academia, and forward-looking industry into a single continuous talent bridge.",
+        "One platform for students, colleges and companies to learn, build and hire together.",
       operational: "All Systems Operational",
       forStudents: "For Students",
       forAcademia: "For Academia",
@@ -301,14 +301,14 @@ export const translations: Record<Language, Translations> = {
       titleLine2Our: "हमारा",
       titleLine2Bridge: "सेतु।",
       description:
-        "स्किलब्रिज छात्रों, उद्योग और शिक्षा जगत को जोड़ता है ताकि वास्तविक कौशल का निर्माण हो, नए अवसर पैदा हों और एक बेहतर कल संवर सके।",
+        "छात्र, कॉलेज और कंपनियाँ — एक ही प्लेटफॉर्म पर। असली प्रोजेक्ट्स पर सीखें, अनुभवी लोगों से फीडबैक पाएं, और अपने काम के दम पर नौकरी पाएं।",
       getStarted: "शुरू करें",
       watchStory: "कहानी देखें",
     },
     opportunities: {
       badge: "अपना अगला अवसर खोजें",
-      title: "आगे बढ़ने के",
-      titleAccent: "चार सुनहरे रास्ते",
+      title: "शुरुआत के",
+      titleAccent: "चार रास्ते",
       subtitle:
         "वास्तविक प्रोजेक्ट कार्यक्षेत्र, रिसर्च फेलोशिप, प्रत्यक्ष मेंटरशिप और फास्ट-ट्रैक हायरिंग पाइपलाइन देखने के लिए एक मार्ग चुनें।",
       capstonesTitle: "उद्योग कैपस्टोन",
@@ -333,10 +333,10 @@ export const translations: Record<Language, Translations> = {
     },
     ecosystem: {
       badge: "एक एकीकृत तंत्र",
-      title: "तीन शब्द,",
-      titleAccent: "एक संयुक्त नेटवर्क",
+      title: "तीन दुनिया,",
+      titleAccent: "एक नेटवर्क",
       subtitle:
-        "स्किलब्रिज अलग-थलग व्यवस्था को एक निरंतर त्रिकोणीय सेतु से बदलता है। प्रत्येक प्रोजेक्ट, पाठ्यक्रम और भर्ती अभियान पूरे समुदाय की गति को मजबूत करता है।",
+        "छात्र, कॉलेज और कंपनियाँ आमतौर पर अलग-अलग काम करते हैं। स्किलब्रिज उन्हें एक जगह लाता है, ताकि प्रोजेक्ट, पढ़ाई और भर्ती एक साथ चलें।",
       studentTitle: "छात्र",
       studentRole: "शिक्षार्थी और भविष्य के नवप्रवर्तक",
       academiaTitle: "शिक्षा जगत",
@@ -352,11 +352,11 @@ export const translations: Record<Language, Translations> = {
       title: "प्रगति से",
       titleAccent: "संभावनाओं तक",
       subtitle:
-        "जिज्ञासा को करियर नेतृत्व में बदलने के लिए डिज़ाइन किए गए 5 प्रगतिशील मील के पत्थरों के साथ अपनी सत्यापित वृद्धि को ट्रैक करें।",
+        "पाँच चरण — यह समझने से कि आप कहाँ हैं, इंटरव्यू तक जहाँ आपके पास दिखाने के लिए असली काम हो।",
     },
     outcomes: {
       badge: "सत्यापित प्रभाव",
-      title: "सच्चे परिणाम,",
+      title: "असली काम,",
       titleAccent: "सच्चे संपर्क",
       subtitle:
         "देखें कि कैसे छात्र, शैक्षणिक संस्थान और वैश्विक तकनीकी दिग्गज हमारे साझा नेटवर्क में प्रगति कर रहे हैं।",

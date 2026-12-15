@@ -36,7 +36,7 @@ export const DESTINATIONS: DestinationItem[] = [
     tag: "PRODUCTION CODE",
     title: "Industry Capstones",
     badge: "Verified Briefs",
-    tagline: "Ship production-grade systems evaluated by staff engineers.",
+    tagline: "Build real projects for companies, reviewed by their engineers.",
     accent: "pink", // Interchanged with Mentorship (formerly Mentorship pink)
     icon: Code2,
     imageSrc: "/pathways/industry-capstone.jpg",
@@ -51,7 +51,7 @@ export const DESTINATIONS: DestinationItem[] = [
     tag: "ACADEMIC FRONTIER",
     title: "Research Fellowships",
     badge: "Faculty Directed",
-    tagline: "Collaborate on frontier AI & peer-reviewed laboratory grants.",
+    tagline: "Join a faculty research project and work toward publication.",
     accent: "purple",
     icon: Microscope,
     imageSrc: "/pathways/research-fellowship.jpg",
@@ -66,7 +66,7 @@ export const DESTINATIONS: DestinationItem[] = [
     tag: "GUIDED GROWTH",
     title: "1-on-1 Mentorship",
     badge: "Verified Guides",
-    tagline: "Direct architecture reviews & live career guidance from veterans.",
+    tagline: "Regular sessions with an experienced engineer who reviews your work.",
     accent: "cyan", // Interchanged with Capstones (formerly Capstones cyan)
     icon: Compass,
     imageSrc: "/pathways/one-on-one-mentor.jpg",
@@ -81,14 +81,14 @@ export const DESTINATIONS: DestinationItem[] = [
     tag: "DIRECT HIRING",
     title: "Fast-Track Pipelines",
     badge: "Direct Placement",
-    tagline: "Skip keyword resume screens through verified code evidence.",
+    tagline: "Get interview invites based on projects you've completed.",
     accent: "metallic", // Distinct, sophisticated dark metallic chrome identity
     icon: Rocket,
     imageSrc: "/pathways/fast-track-pipeline.jpg",
     imageAlt:
       "Young professional participating in a direct technical interview and career assessment with a recruitment lead in a modern workplace",
     metricLabel: "Evaluation",
-    metricValue: "Code Signatures",
+    metricValue: "Project Work",
     href: "/student/opportunities",
   },
 ];
@@ -461,7 +461,7 @@ export function SectionOpportunity() {
   return (
     <ScrollSection
       id="opportunity"
-      ariaLabel="Four Pathways to Accelerate Forward"
+      ariaLabel="Four ways to get started"
       className="opportunity-section-wrapper scroll-mt-20 py-20 sm:py-28 lg:py-36 border-b border-[#222222]/[0.06] overflow-hidden relative"
     >
       {({ inView, prefersReduced }) => {
@@ -635,7 +635,7 @@ export function SectionOpportunity() {
                         <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                       </span>
                       <span className="font-medium text-slate-600 dark:text-slate-300">
-                        Active Gateway:{" "}
+                        Selected:{" "}
                         <strong className={`font-semibold ${
                           activeItem.accent === "pink"
                             ? "text-[#FF2D95]"
@@ -657,7 +657,7 @@ export function SectionOpportunity() {
                     <div className="flex items-center gap-3">
                       <div className="hidden lg:flex items-center gap-1.5 text-slate-600 dark:text-slate-300 text-xs">
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                        <span>Real-Time Capability Match Ready</span>
+                        <span>Matched to your skills</span>
                       </div>
                       <Link
                         href={activeItem.href}

@@ -1,21 +1,23 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { clamp01 } from "./noise";
+import { clamp01, rng } from "./noise";
 
 /* -------------------------------------------------------------------------- */
-/*  Real 65-Bone Rigged GLB Human Character (readyplayer.me.glb)               */
-/*  - Exact world-space delta-quaternion retargeting of real Mixamo walk and   */
-/*    idle clips from mixamo-rig.glb (Xbot.glb) onto readyplayer.me.glb's      */
-/*    65-bone skeleton (preserves +Y downward leg bind axes with ZERO limb     */
-/*    inversion and ZERO THREE.PropertyBinding errors!).                       */
-/*  - Driven by THREE.AnimationMixer on the avatar root so all SkinnedMeshes   */
-/*    (head, eyes, body, top, bottom, footwear) + bone-mounted accessories     */
-/*    (hair on Head, backpack on Spine2, laptop on RightHand) animate cleanly. */
-/*  - Smooth world-Y custom PBR shader transition transforms clothing from     */
-/*    Student Casual (heather-grey hoodie, dark denim, sneakers, backpack)     */
-/*    -> Job-Ready Professional (charcoal blazer, dress trousers, leather      */
-/*    shoes, brushed-aluminum laptop).                                         */
+/*  Real 65-Bone Rigged GLB Human Character — Realistic Proportions & Attire  */
+/*                                                                            */
+/*  Upgrades over previous pass:                                               */
+/*   1. Trims the Victorian knee-length tailcoat hem of Wolf3D_Outfit_Top     */
+/*      cleanly in bind space (`vSbLocalPos.y`) so:                           */
+/*       - Student wears a modern WAIST-LENGTH slate-heather woven hoodie     */
+/*         (#5a697f) with ribbed hem shading over full dark indigo jeans      */
+/*         (no longer looks like a white knee-length doctor's lab coat!).     */
+/*       - Professional wears a modern HIP-LENGTH tailored dark navy-charcoal */
+/*         business blazer (#1d2738) with crisp white shirt V-collar & navy   */
+/*         silk tie over full tailored charcoal dress trousers.               */
+/*   2. Strand-textured sculpted hairstyle with procedural anisotropic hair   */
+/*      normal + roughness map (natural wavy hair, not a smooth sphere blob). */
+/*   3. Natural relaxed shoulder/arm carriage in idle & balanced walk swing.  */
 /* -------------------------------------------------------------------------- */
 
 export interface CharacterUpdateParams {
@@ -44,31 +46,19 @@ export interface CharacterHandle {
   dispose: () => void;
 }
 
-/**
- * Retargets a Mixamo AnimationClip (Xbot.glb) onto a target humanoid rig
- * (readyplayer.me.glb) using exact world-space delta rotations:
- *   Q_tgt_world(t) = (Q_src_world(t) * inv(Q_src_rest)) * Q_tgt_rest
- *   Q_tgt_local(t) = inv(Q_tgt_parent_world(t)) * Q_tgt_world(t)
- *
- * This completely avoids SkeletonUtils.retarget's axis-flip bug when source
- * bones point along -Y (Mixamo FBX/Xbot) and target bones point along +Y
- * (ReadyPlayerMe/Blender), and produces clean `BoneName.quaternion` tracks
- * that bind directly to THREE.AnimationMixer(avatar) with zero errors.
- */
 function buildDeltaRetargetedClip(
   targetAvatar: THREE.Object3D,
   sourceRoot: THREE.Object3D,
   sourceClip: THREE.AnimationClip,
   clipName: string,
+  isIdle: boolean,
   fps = 30,
 ): THREE.AnimationClip {
-  // Ensure clean identity world transforms on both rigs while sampling
   const savedTargetPos = targetAvatar.position.clone();
   const savedTargetQuat = targetAvatar.quaternion.clone();
   const savedTargetScale = targetAvatar.scale.clone();
   const savedParent = targetAvatar.parent;
 
-  // Temporarily detach from any transformed parent so world space === model space
   if (savedParent) savedParent.remove(targetAvatar);
   targetAvatar.position.set(0, 0, 0);
   targetAvatar.quaternion.identity();
@@ -80,7 +70,6 @@ function buildDeltaRetargetedClip(
   sourceRoot.scale.set(1, 1, 1);
   sourceRoot.updateMatrixWorld(true);
 
-  // Collect source bones & detect Mixamo prefix (mixamorig or mixamorig:)
   const sourceBones = new Map<string, THREE.Object3D>();
   let sourceHip: THREE.Object3D | null = null;
   sourceRoot.traverse((o) => {
@@ -91,13 +80,11 @@ function buildDeltaRetargetedClip(
   });
   const prefix = sourceHip ? (sourceHip as THREE.Object3D).name.replace(/Hips$/i, "") : "mixamorig";
 
-  // Collect target bones in topological (parent-before-child) order
   const targetBones: THREE.Bone[] = [];
   targetAvatar.traverse((o) => {
     if ((o as THREE.Bone).isBone) targetBones.push(o as THREE.Bone);
   });
 
-  // Record clean bind/rest world quaternions BEFORE running sourceClip
   const srcRestWorldQ = new Map<string, THREE.Quaternion>();
   const srcRestQuats = new Map<string, THREE.Quaternion>();
   const srcRestPos = new Map<string, THREE.Vector3>();
@@ -128,12 +115,10 @@ function buildDeltaRetargetedClip(
   tgtHip?.getWorldPosition(tgtHipRestWorld);
   const hipRatio = srcHipRestWorld.y > 0.05 && tgtHipRestWorld.y > 0.05 ? tgtHipRestWorld.y / srcHipRestWorld.y : 1.0;
 
-  // Map matching target bones -> source bones
   const paired: { tgt: THREE.Bone; src: THREE.Object3D; srcRestInv: THREE.Quaternion; tgtRest: THREE.Quaternion }[] = [];
   for (const tb of targetBones) {
     const sb = sourceBones.get(prefix + tb.name) ?? sourceBones.get(tb.name);
     if (!sb) continue;
-    // Skip eye/toe-end/finger-tip leaf helpers that don't need clip tracks
     if (/Eye|Top_End|Toe_End/i.test(tb.name)) continue;
     const sr = srcRestWorldQ.get(sb.name);
     const tr = tgtRestWorldQ.get(tb.name);
@@ -162,7 +147,14 @@ function buildDeltaRetargetedClip(
   const desiredLocalQ = new THREE.Quaternion();
   const curSrcHipWorld = new THREE.Vector3();
 
-  // Compute animated target world quaternions cleanly frame-by-frame
+  // Compensation between Xbot's horizontal T-pose rest and ReadyPlayerMe's ~52° lowered A-pose rest:
+  // Without this Z-abduction offset, Xbot's -75° T->downward arm drop over-adducts RPM's A-pose arms past the hips!
+  // Idle keeps a relaxed A-pose carriage; walk uses slightly less abduction so the arms swing freely past the hips.
+  const abduct = isIdle ? 0.76 : 0.64;
+  const leftUpperArmFix = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.14, 0.0, abduct));
+  const rightUpperArmFix = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.14, 0.0, -abduct));
+  const leftForeArmFix = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.18, 0.0, 0.12));
+  const rightForeArmFix = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.18, 0.0, -0.12));
   const animatedWorldQ = new Map<string, THREE.Quaternion>();
 
   for (let f = 0; f <= frameCount; f++) {
@@ -172,7 +164,6 @@ function buildDeltaRetargetedClip(
     sourceRoot.updateMatrixWorld(true);
     animatedWorldQ.clear();
 
-    // Update Hips vertical bounce ONLY (XZ stays anchored so character.root.position drives bridge walk)
     if (sourceHip && tgtHip) {
       (sourceHip as THREE.Object3D).getWorldPosition(curSrcHipWorld);
       const restLocal = tgtRestLocalP.get("Hips")!;
@@ -182,14 +173,21 @@ function buildDeltaRetargetedClip(
       hipPosBuf[f * 3 + 2] = restLocal.z;
     }
 
-    // Walk targetBones in parent-first order so parent's animated world Q is always ready
     for (const p of paired) {
       p.src.getWorldQuaternion(curSrcWorldQ);
       deltaWorldQ.copy(curSrcWorldQ).multiply(p.srcRestInv);
+      if (p.tgt.name === "LeftArm") {
+        deltaWorldQ.premultiply(leftUpperArmFix);
+      } else if (p.tgt.name === "RightArm") {
+        deltaWorldQ.premultiply(rightUpperArmFix);
+      } else if (isIdle && p.tgt.name === "LeftForeArm") {
+        deltaWorldQ.premultiply(leftForeArmFix);
+      } else if (isIdle && p.tgt.name === "RightForeArm") {
+        deltaWorldQ.premultiply(rightForeArmFix);
+      }
       desiredTgtWorldQ.copy(deltaWorldQ).multiply(p.tgtRest).normalize();
       animatedWorldQ.set(p.tgt.name, desiredTgtWorldQ.clone());
 
-      // Determine parent world quaternion (animated if parent is also paired, else its rest world Q)
       const parent = p.tgt.parent;
       if (parent && animatedWorldQ.has(parent.name)) {
         parentWorldQ.copy(animatedWorldQ.get(parent.name)!);
@@ -203,7 +201,6 @@ function buildDeltaRetargetedClip(
 
       desiredLocalQ.copy(parentWorldQ).invert().multiply(desiredTgtWorldQ).normalize();
 
-      // Ensure quaternion hemisphere continuity between consecutive frames (prevents SLERP flip pops)
       const buf = quatBuffers.get(p.tgt.name)!;
       if (f > 0) {
         const prevIdx = (f - 1) * 4;
@@ -230,14 +227,12 @@ function buildDeltaRetargetedClip(
 
   srcMixer.stopAllAction();
 
-  // Restore source bones to clean rest pose so subsequent clips sample identical rest matrices
   sourceBones.forEach((b, name) => {
     b.quaternion.copy(srcRestQuats.get(name)!);
     b.position.copy(srcRestPos.get(name)!);
   });
   sourceRoot.updateMatrixWorld(true);
 
-  // Restore target avatar cleanly to its parent & rest pose
   for (const b of targetBones) {
     b.quaternion.copy(tgtRestLocalQ.get(b.name)!);
     b.position.copy(tgtRestLocalP.get(b.name)!);
@@ -248,7 +243,6 @@ function buildDeltaRetargetedClip(
   if (savedParent) savedParent.add(targetAvatar);
   targetAvatar.updateMatrixWorld(true);
 
-  // Assemble clean bone-name KeyframeTracks for THREE.AnimationMixer(targetAvatar)
   const tracks: THREE.KeyframeTrack[] = [];
   if (tgtHip) {
     tracks.push(new THREE.VectorKeyframeTrack("Hips.position", times, hipPosBuf));
@@ -261,9 +255,12 @@ function buildDeltaRetargetedClip(
 }
 
 /**
- * Patches a MeshStandardMaterial (preserving its real GLB normalMap so cloth
- * creases and seams stay detailed) to smoothly transition albedo & roughness
- * across a vertical world-Y plane with a subtle cyan-violet woven sheen.
+ * Patches Wolf3D_Outfit_* materials to:
+ *  1. Trim the knee-length Victorian tailcoat hem (`vSbLocalPos.y < hemCutoff`)
+ *     on Wolf3D_Outfit_Top so the student wears a crisp WAIST-LENGTH hoodie
+ *     and the professional wears a modern HIP-LENGTH tailored blazer!
+ *  2. Add subtle woven cloth micro-shading, shirt V-collar & navy silk tie detail,
+ *     and smooth world-Y casual -> professional transition.
  */
 function applyOutfitTransitionShader(
   mat: THREE.MeshStandardMaterial,
@@ -287,7 +284,7 @@ function applyOutfitTransitionShader(
   const uCasualRough = { value: casualRough };
   const uProRough = { value: proRough };
 
-  mat.customProgramCacheKey = () => `skillbridge-outfit-v2-${key}`;
+  mat.customProgramCacheKey = () => `skillbridge-outfit-v3-${key}`;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSweepWorldY = sharedSweepY;
     shader.uniforms.uSweepActive = sharedSweepActive;
@@ -305,12 +302,36 @@ function applyOutfitTransitionShader(
          vSbWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       );
 
-    const collarAccent = isTopJacket
+    const topLogic = isTopJacket
       ? `
-        float collarMask = smoothstep(0.32, 0.45, vSbLocalPos.y) * smoothstep(0.10, 0.025, abs(vSbLocalPos.x)) * smoothstep(0.02, 0.09, vSbLocalPos.z);
-        vec3 proCol = mix(uProColor, vec3(0.86, 0.89, 0.94), collarMask * 0.72);
+        // Trim the knee-length frock coat skirt cleanly:
+        // Casual hoodie sits at waist (bind y = 0.96); tailored business blazer sits at hip (bind y = 0.86).
+        // (In T-pose bind space, sleeves are at y ~ 1.38..1.52 so only the lower coat-tail skirt is trimmed!)
+        float hemCutoff = mix(0.96, 0.865, sbProMask);
+        if (vSbLocalPos.y < hemCutoff) discard;
+
+        // Subtle woven fabric micro-grain
+        float weave = sin(vSbLocalPos.x * 260.0) * sin(vSbLocalPos.y * 260.0) * 0.025;
+
+        // Casual hoodie ribbed waistband & kangaroo-pocket shading
+        float ribBand = 1.0 - smoothstep(0.96, 1.01, vSbLocalPos.y);
+        vec3 casCol = uCasualColor * (1.0 - ribBand * 0.14 + weave);
+
+        // Professional tailored blazer: crisp white dress shirt V-neck + deep navy silk tie
+        float chestV = smoothstep(1.26, 1.44, vSbLocalPos.y)
+                     * smoothstep(0.085, 0.02, abs(vSbLocalPos.x) - (vSbLocalPos.y - 1.26) * 0.22)
+                     * smoothstep(0.04, 0.10, vSbLocalPos.z);
+        float tieStrip = chestV * (1.0 - smoothstep(0.012, 0.024, abs(vSbLocalPos.x)));
+        vec3 shirtCol = vec3(0.90, 0.93, 0.97);
+        vec3 tieCol   = vec3(0.09, 0.16, 0.34);
+        vec3 proCol   = mix(uProColor * (1.0 + weave * 0.7), shirtCol, chestV * 0.88);
+        proCol        = mix(proCol, tieCol, tieStrip * 0.92);
       `
-      : `vec3 proCol = uProColor;`;
+      : `
+        float weave = sin(vSbLocalPos.x * 220.0) * sin(vSbLocalPos.y * 220.0) * 0.02;
+        vec3 casCol = uCasualColor * (1.0 + weave);
+        vec3 proCol = uProColor * (1.0 + weave * 0.6);
+      `;
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -328,67 +349,91 @@ function applyOutfitTransitionShader(
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
-         float sbProMask = 1.0 - smoothstep(uSweepWorldY - 0.09, uSweepWorldY + 0.09, vSbWorldPos.y);
-         ${collarAccent}
-         diffuseColor.rgb = mix(uCasualColor, proCol, sbProMask);`,
+         float sbProMask = 1.0 - smoothstep(uSweepWorldY - 0.14, uSweepWorldY + 0.14, vSbWorldPos.y);
+         ${topLogic}
+         diffuseColor.rgb = mix(casCol, proCol, sbProMask);`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-         float sbRoughMask = 1.0 - smoothstep(uSweepWorldY - 0.09, uSweepWorldY + 0.09, vSbWorldPos.y);
+         float sbRoughMask = 1.0 - smoothstep(uSweepWorldY - 0.14, uSweepWorldY + 0.14, vSbWorldPos.y);
          roughnessFactor = mix(uCasualRough, uProRough, sbRoughMask);`,
       )
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-         float sbEdge = exp(-pow((vSbWorldPos.y - uSweepWorldY) / 0.05, 2.0)) * uSweepActive;
-         totalEmissiveRadiance += mix(vec3(0.14, 0.72, 0.96), vec3(0.62, 0.34, 0.95), 0.35) * sbEdge * 0.55;`,
+         float sbEdge = exp(-pow((vSbWorldPos.y - uSweepWorldY) / 0.07, 2.0)) * uSweepActive;
+         totalEmissiveRadiance += mix(vec3(0.12, 0.68, 0.94), vec3(0.58, 0.32, 0.92), 0.35) * sbEdge * 0.16;`,
       );
   };
   mat.needsUpdate = true;
 }
 
-/** Sculpted dark tousled young-adult hair mounted to the GLB Head bone. */
-function buildStudentHair(): THREE.Group {
+/** Generates directional hair-strand normal + roughness map so hair reads with real fibrous texture. */
+function makeHairStrandNormalMap(): THREE.CanvasTexture {
+  const s = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = s;
+  canvas.height = s;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "rgb(128,128,255)";
+  ctx.fillRect(0, 0, s, s);
+  const r = rng(612);
+  for (let x = 0; x < s; x += 2) {
+    const nx = 128 + Math.floor((r() - 0.5) * 76);
+    const ny = 128 + Math.floor((r() - 0.5) * 22);
+    ctx.fillStyle = `rgb(${nx},${ny},242)`;
+    ctx.fillRect(x, 0, 2, s);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  return tex;
+}
+
+/** Natural strand-textured dark brown hairstyle sculpted tightly to the GLB Head bone. */
+function buildStudentHair(hairNormalMap: THREE.Texture): THREE.Group {
   const hairGrp = new THREE.Group();
   hairGrp.name = "student-hair";
 
   const hairMat = new THREE.MeshPhysicalMaterial({
-    color: "#1b1410",
-    roughness: 0.65,
-    metalness: 0.02,
-    sheen: 0.45,
-    sheenColor: new THREE.Color("#4f3b2e"),
-    sheenRoughness: 0.6,
+    color: "#231914",
+    normalMap: hairNormalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.56,
+    metalness: 0.04,
+    sheen: 0.6,
+    sheenColor: new THREE.Color("#634938"),
+    sheenRoughness: 0.45,
   });
 
-  // Full cranial crown cap positioned high enough to completely cover the GLB scalp from every angle
-  const capGeo = new THREE.SphereGeometry(0.118, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.68);
-  capGeo.scale(0.95, 1.06, 1.08);
+  // Fitted natural cranial base (tapered, not bulbous)
+  const capGeo = new THREE.SphereGeometry(0.109, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.64);
+  capGeo.scale(0.91, 1.03, 1.05);
   const cap = new THREE.Mesh(capGeo, hairMat);
-  cap.position.set(0, 0.092, -0.004);
-  cap.rotation.x = -0.10;
+  cap.position.set(0, 0.088, -0.006);
+  cap.rotation.x = -0.12;
   cap.castShadow = true;
   hairGrp.add(cap);
 
-  const locks: [number, number, number, number, number, number, number][] = [
-    [0.0, 0.188, 0.025, 0.062, 0.040, 0.068, 0.10],
-    [-0.044, 0.178, 0.036, 0.048, 0.035, 0.056, 0.18],
-    [0.044, 0.176, 0.034, 0.048, 0.035, 0.056, -0.15],
-    [0.008, 0.168, 0.078, 0.056, 0.032, 0.048, 0.25],
-    [-0.038, 0.160, 0.072, 0.044, 0.028, 0.042, 0.30],
-    [0.056, 0.150, 0.052, 0.038, 0.030, 0.044, -0.22],
-    [0.0, 0.135, -0.074, 0.074, 0.064, 0.058, -0.15],
-    [-0.078, 0.105, -0.014, 0.036, 0.056, 0.062, 0.0],
-    [0.078, 0.105, -0.014, 0.036, 0.056, 0.062, 0.0],
-    [0.0, 0.065, -0.092, 0.062, 0.052, 0.038, 0.0],
+  // Tapered directional hair locks (forelock, side part, temples, nape)
+  const locks: [number, number, number, number, number, number, number, number][] = [
+    [0.012, 0.172, 0.042, 0.048, 0.026, 0.062, 0.22, 0.12],
+    [-0.036, 0.168, 0.036, 0.042, 0.026, 0.054, 0.18, -0.18],
+    [0.042, 0.164, 0.032, 0.042, 0.025, 0.052, -0.12, 0.22],
+    [0.018, 0.156, 0.082, 0.042, 0.020, 0.038, 0.34, 0.1],
+    [-0.028, 0.152, 0.076, 0.035, 0.018, 0.034, 0.36, -0.15],
+    [0.0, 0.128, -0.072, 0.064, 0.054, 0.048, -0.18, 0.0],
+    [-0.074, 0.098, -0.008, 0.024, 0.048, 0.052, 0.05, 0.08],
+    [0.074, 0.098, -0.008, 0.024, 0.048, 0.052, 0.05, -0.08],
+    [0.0, 0.058, -0.088, 0.052, 0.044, 0.032, -0.08, 0.0],
   ];
 
-  for (const [x, y, z, sx, sy, sz, rx] of locks) {
-    const lock = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), hairMat);
+  for (const [x, y, z, sx, sy, sz, rx, rz] of locks) {
+    const lock = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hairMat);
     lock.scale.set(sx, sy, sz);
     lock.position.set(x, y, z);
-    lock.rotation.x = rx;
+    lock.rotation.set(rx, 0, rz);
     lock.castShadow = true;
     hairGrp.add(lock);
   }
@@ -396,24 +441,23 @@ function buildStudentHair(): THREE.Group {
   return hairGrp;
 }
 
-/** Detailed student backpack parented to Spine2, clipped smoothly by outfit sweep. */
 function buildStudentBackpack(casualClipPlane: THREE.Plane): THREE.Group {
   const grp = new THREE.Group();
   grp.name = "student-backpack";
 
   const packMat = new THREE.MeshStandardMaterial({
-    color: "#222834",
-    roughness: 0.78,
-    metalness: 0.06,
+    color: "#222936",
+    roughness: 0.76,
+    metalness: 0.08,
     clippingPlanes: [casualClipPlane],
     clipShadows: true,
     side: THREE.DoubleSide,
   });
 
   const trimMat = new THREE.MeshStandardMaterial({
-    color: "#363f52",
-    roughness: 0.65,
-    metalness: 0.12,
+    color: "#364054",
+    roughness: 0.62,
+    metalness: 0.14,
     clippingPlanes: [casualClipPlane],
     clipShadows: true,
     side: THREE.DoubleSide,
@@ -421,34 +465,34 @@ function buildStudentBackpack(casualClipPlane: THREE.Plane): THREE.Group {
 
   const zipMat = new THREE.MeshStandardMaterial({
     color: "#9aa5b8",
-    roughness: 0.3,
-    metalness: 0.85,
+    roughness: 0.28,
+    metalness: 0.86,
     clippingPlanes: [casualClipPlane],
   });
 
-  const mainBody = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.40, 0.15, 4, 0.055), packMat);
+  const mainBody = new THREE.Mesh(new RoundedBoxGeometry(0.27, 0.38, 0.145, 4, 0.055), packMat);
   mainBody.castShadow = true;
   mainBody.receiveShadow = true;
   grp.add(mainBody);
 
-  const frontPocket = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.18, 0.055, 3, 0.025), trimMat);
-  frontPocket.position.set(0, -0.075, -0.085);
+  const frontPocket = new THREE.Mesh(new RoundedBoxGeometry(0.21, 0.17, 0.052, 3, 0.024), trimMat);
+  frontPocket.position.set(0, -0.072, -0.082);
   frontPocket.castShadow = true;
   grp.add(frontPocket);
 
-  const zipStrip = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.012, 0.014), zipMat);
-  zipStrip.position.set(0, 0.015, -0.112);
+  const zipStrip = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.011, 0.014), zipMat);
+  zipStrip.position.set(0, 0.014, -0.108);
   grp.add(zipStrip);
 
-  const topHandle = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.009, 8, 16, Math.PI), trimMat);
-  topHandle.position.set(0, 0.20, 0.01);
+  const topHandle = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.009, 8, 16, Math.PI), trimMat);
+  topHandle.position.set(0, 0.19, 0.01);
   grp.add(topHandle);
 
   for (const s of [-1, 1]) {
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.014, 8, 22, Math.PI * 0.92), packMat);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.014, 8, 22, Math.PI * 0.92), packMat);
     strap.rotation.set(0, Math.PI / 2, Math.PI * 0.56);
-    strap.position.set(s * 0.11, 0.05, 0.115);
-    strap.scale.set(1.0, 1.18, 0.7);
+    strap.position.set(s * 0.108, 0.048, 0.112);
+    strap.scale.set(1.0, 1.16, 0.7);
     strap.castShadow = true;
     grp.add(strap);
   }
@@ -456,15 +500,14 @@ function buildStudentBackpack(casualClipPlane: THREE.Plane): THREE.Group {
   return grp;
 }
 
-/** Sleek brushed-aluminum professional laptop carried cleanly in the right hand. */
 function buildProfessionalLaptop(proClipPlane: THREE.Plane): THREE.Group {
   const grp = new THREE.Group();
   grp.name = "professional-laptop";
 
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: "#c2cad6",
-    roughness: 0.28,
-    metalness: 0.82,
+    color: "#c4ccd8",
+    roughness: 0.25,
+    metalness: 0.85,
     clippingPlanes: [proClipPlane],
     clipShadows: true,
     side: THREE.DoubleSide,
@@ -472,18 +515,18 @@ function buildProfessionalLaptop(proClipPlane: THREE.Plane): THREE.Group {
 
   const edgeMat = new THREE.MeshStandardMaterial({
     color: "#222938",
-    roughness: 0.4,
-    metalness: 0.5,
+    roughness: 0.38,
+    metalness: 0.55,
     clippingPlanes: [proClipPlane],
   });
 
-  const chassis = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.22, 0.32, 3, 0.007), bodyMat);
+  const chassis = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.21, 0.30, 3, 0.007), bodyMat);
   chassis.castShadow = true;
   chassis.receiveShadow = true;
   grp.add(chassis);
 
-  const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.014, 0.25), edgeMat);
-  hinge.position.set(0, 0.10, 0);
+  const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.014, 0.24), edgeMat);
+  hinge.position.set(0, 0.096, 0);
   grp.add(hinge);
 
   return grp;
@@ -500,6 +543,7 @@ export function createHumanCharacter(): CharacterHandle {
   const sweepActive = { value: 0.0 };
   const casualClipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 10);
   const proClipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), -10);
+  const hairNormalMap = makeHairStrandNormalMap();
 
   let mixer: THREE.AnimationMixer | null = null;
   let idleAction: THREE.AnimationAction | null = null;
@@ -550,46 +594,44 @@ export function createHumanCharacter(): CharacterHandle {
         const mat = sm.material as THREE.MeshStandardMaterial;
         if (mat && mat.isMeshStandardMaterial) {
           if (sm.name === "Wolf3D_Outfit_Top") {
-            // Soft heather-grey student hoodie (#adb6c4 so it never clips white) -> tailored charcoal blazer (#202a3c)
-            applyOutfitTransitionShader(mat, "top", "#adb6c4", "#202a3c", 0.9, 0.56, sweepWorldY, sweepActive, true);
+            // Waist-length slate-heather casual hoodie (#5f6f86) -> hip-length tailored navy-charcoal blazer (#1d2738)
+            applyOutfitTransitionShader(mat, "top", "#5f6f86", "#1d2738", 0.88, 0.52, sweepWorldY, sweepActive, true);
           } else if (sm.name === "Wolf3D_Outfit_Bottom") {
-            // Dark indigo denim jeans -> tailored charcoal dress trousers
-            applyOutfitTransitionShader(mat, "bottom", "#28354c", "#18202d", 0.88, 0.54, sweepWorldY, sweepActive, false);
+            // Full dark indigo denim jeans -> tailored charcoal dress trousers
+            applyOutfitTransitionShader(mat, "bottom", "#26344b", "#182130", 0.86, 0.5, sweepWorldY, sweepActive, false);
           } else if (sm.name === "Wolf3D_Outfit_Footwear") {
-            // Crisp off-white sneakers -> polished dark leather dress shoes
-            applyOutfitTransitionShader(mat, "shoes", "#d8dfe9", "#171414", 0.58, 0.25, sweepWorldY, sweepActive, false);
+            // Clean athletic sneakers -> polished dark oxford leather dress shoes
+            applyOutfitTransitionShader(mat, "shoes", "#dfe5ef", "#181515", 0.55, 0.24, sweepWorldY, sweepActive, false);
           } else if (sm.name === "Wolf3D_Head" || sm.name === "Wolf3D_Body") {
-            mat.roughness = 0.65;
+            mat.roughness = 0.58;
             mat.metalness = 0.0;
+            mat.envMapIntensity = 0.75;
           }
         }
       }
     });
 
-    // Attach sculpted hair, backpack, and laptop to real humanoid bones
     if (headBone) {
-      (headBone as THREE.Object3D).add(buildStudentHair());
+      (headBone as THREE.Object3D).add(buildStudentHair(hairNormalMap));
     }
     if (spine2Bone) {
       backpackMesh = buildStudentBackpack(casualClipPlane);
-      backpackMesh.position.set(0, 0.05, -0.175);
+      backpackMesh.position.set(0, 0.05, -0.17);
       (spine2Bone as THREE.Object3D).add(backpackMesh);
     }
-    // Mount sleek silver laptop on the camera-facing LeftForeArm so it reads clearly at the career destination
     if (leftForeArmBone) {
       laptopMesh = buildProfessionalLaptop(proClipPlane);
-      laptopMesh.position.set(0.055, 0.16, 0.045);
+      laptopMesh.position.set(0.052, 0.155, 0.042);
       laptopMesh.rotation.set(0.05, 0.08, 0.12);
       (leftForeArmBone as THREE.Object3D).add(laptopMesh);
     }
 
-    // Build exact world-space delta-retargeted Mixamo clips directly on the avatar's 65-bone skeleton
     const rawIdle = rigGltf.animations.find((a) => a.name.toLowerCase() === "idle") ?? rigGltf.animations[0];
     const rawWalk = rigGltf.animations.find((a) => a.name.toLowerCase() === "walk") ?? rigGltf.animations[0];
 
     if (rawIdle && rawWalk) {
-      const idleClip = buildDeltaRetargetedClip(avatar, rigGltf.scene, rawIdle, "SkillBridge_Idle", 30);
-      const walkClip = buildDeltaRetargetedClip(avatar, rigGltf.scene, rawWalk, "SkillBridge_Walk", 30);
+      const idleClip = buildDeltaRetargetedClip(avatar, rigGltf.scene, rawIdle, "SkillBridge_Idle", true, 30);
+      const walkClip = buildDeltaRetargetedClip(avatar, rigGltf.scene, rawWalk, "SkillBridge_Walk", false, 30);
 
       mixer = new THREE.AnimationMixer(avatar);
       idleAction = mixer.clipAction(idleClip);
@@ -601,7 +643,6 @@ export function createHumanCharacter(): CharacterHandle {
       idleAction.play();
       walkAction.play();
 
-      // Align shoe soles flush to y = 0.0 using the animated idle pose at origin
       const prevRootPos = root.position.clone();
       root.position.set(0, 0, 0);
       mixer.setTime(0);
@@ -613,7 +654,6 @@ export function createHumanCharacter(): CharacterHandle {
       root.position.copy(prevRootPos);
     }
 
-    // Natural real-world scale (~1.62 world units tall matching reference proportions!)
     modelContainer.scale.setScalar(0.92);
     loaded = true;
   });
@@ -649,11 +689,10 @@ export function createHumanCharacter(): CharacterHandle {
       walkAction.setEffectiveWeight(w);
       const walkTimeScale = Math.max(0.78, p.speed * 0.95);
       walkAction.setEffectiveTimeScale(walkTimeScale);
-      idleAction.setEffectiveTimeScale(0.85);
+      idleAction.setEffectiveTimeScale(0.82);
 
       if (p.seeking) {
-        // Sample crisp mid-stride frame when deterministically inspecting paused timeline timestamps
-        mixer.setTime(p.timelineTime * (w > 0.2 ? 0.95 : 0.85));
+        mixer.setTime(p.timelineTime * (w > 0.2 ? 0.95 : 0.82));
       } else {
         mixer.update(p.dt);
       }
@@ -679,6 +718,7 @@ export function createHumanCharacter(): CharacterHandle {
     disposed = true;
     mixer?.stopAllAction();
     mixer = null;
+    hairNormalMap.dispose();
   };
 
   return { root, ready, update, getDebug, dispose };

@@ -3,35 +3,55 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { fbm, noise3, rng } from "./noise";
 
 /* -------------------------------------------------------------------------- */
-/*  Solid, Outward-Normal PBR Dark Granite Floating Cliffs + Real 3D Ferns,   */
-/*  Curved Forest-Olive Grass Tufts & Subtle Pastel Wildflower Clusters        */
+/*  Photorealistic Floating Rocky Cliffs & Multi-Species Botanical Ecosystem   */
+/*                                                                            */
+/*  Combines:                                                                  */
+/*   1. Smoothly normal- & tangent-mapped structural granite cliff plateaus    */
+/*      (using Poly Haven 1K cliff_side & dark_rock_02 PBR maps + tangents)   */
+/*   2. Real laser-scanned 3D photogrammetry cliff walls (rock_face_01) and    */
+/*      6 distinct mossy photogrammetry boulders (rock_moss_set_01) replacing  */
+/*      all low-poly procedural icosahedrons                                   */
+/*   3. Multi-species 3D botanical scans (shrub_03, fern_02, grass_bermuda_01, */
+/*      celandine_01) extracted as centered individual specimens with baked    */
+/*      AO/roughness/normal maps and gentle wind sway.                         */
 /* -------------------------------------------------------------------------- */
 
 export interface CliffConfig {
-  /** Edge facing the central chasm (e.g. -0.85 for left cliff, +2.35 for right cliff). */
   rimX: number;
-  /** Outer edge away from chasm (e.g. -10.5 for left, +11.0 for right). */
   outerX: number;
-  /** Front/back Z bounds of the cliff plateau. */
   zMin: number;
   zMax: number;
-  /** Depth descending into the chasm below y = 0. */
   depth: number;
-  /** Which side faces the gap: +1 for left cliff (faces +X), -1 for right cliff (faces -X). */
   gapDir: 1 | -1;
-  /** Natural inward taper away from the gap as cliff descends (strictly > 0, never inverts). */
   rimRetreat: number;
   seed: number;
 }
 
-/**
- * Builds a guaranteed watertight, outward-normal sculpted rocky cliff from
- * stacked elliptical/rounded-rectangle rings descending from y = 0 to y = -depth.
- * Every ring has strictly positive radius so faces NEVER fold or invert.
- */
+export const LEFT_CLIFF: CliffConfig = {
+  rimX: -0.85,
+  outerX: -10.8,
+  zMin: -2.6,
+  zMax: 2.45,
+  depth: 9.4,
+  gapDir: 1,
+  rimRetreat: 2.35,
+  seed: 3.1,
+};
+
+export const RIGHT_CLIFF: CliffConfig = {
+  rimX: 2.52,
+  outerX: 11.6,
+  zMin: -2.7,
+  zMax: 2.55,
+  depth: 9.4,
+  gapDir: -1,
+  rimRetreat: 2.85,
+  seed: 8.7,
+};
+
 function buildSolidCliffGeometry(cfg: CliffConfig): THREE.BufferGeometry {
-  const segU = 84; // perimeter segments
-  const segV = 34; // vertical rings from top rim (0) to bottom keel (1)
+  const segU = 112;
+  const segV = 44;
   const positions: number[] = [];
   const uvs: number[] = [];
   const colors: number[] = [];
@@ -42,76 +62,63 @@ function buildSolidCliffGeometry(cfg: CliffConfig): THREE.BufferGeometry {
   const widthBase = Math.abs(cfg.rimX - cfg.outerX);
 
   const ringPoint = (uFrac: number, vFrac: number) => {
-    // uFrac in [0, 1] maps around perimeter counter-clockwise in XZ (+Y up):
-    // angle 0 = +X, PI/2 = -Z, PI = -X, 3PI/2 = +Z -> outward normal strictly +radial!
     const theta = uFrac * Math.PI * 2;
     const cx = Math.cos(theta);
     const sz = -Math.sin(theta);
 
-    // Superellipse exponent makes crisp rocky plateau shoulders with rounded natural crags
-    const exp = 0.72;
+    const exp = 0.76;
     const sx = Math.sign(cx) * Math.pow(Math.abs(cx), exp);
     const sZ = Math.sign(sz) * Math.pow(Math.abs(sz), exp);
 
-    // Vertical profile: sheer craggy cliff upper 60%, natural rocky taper below
-    const rimXAtV = cfg.rimX - cfg.gapDir * (Math.pow(vFrac, 1.15) * cfg.rimRetreat);
-    const outerXAtV = cfg.outerX + cfg.gapDir * (Math.pow(vFrac, 1.35) * widthBase * 0.35);
+    const rimXAtV = cfg.rimX - cfg.gapDir * (Math.pow(vFrac, 1.12) * cfg.rimRetreat);
+    const outerXAtV = cfg.outerX + cfg.gapDir * (Math.pow(vFrac, 1.35) * widthBase * 0.34);
     const minX = Math.min(rimXAtV, outerXAtV);
     const maxX = Math.max(rimXAtV, outerXAtV);
     const midX = (minX + maxX) * 0.5;
-    const halfX = Math.max(0.35, (maxX - minX) * 0.5);
-    const halfZ = Math.max(0.35, halfZBase * (1 - Math.pow(vFrac, 1.4) * 0.62));
+    const halfX = Math.max(0.4, (maxX - minX) * 0.5);
+    const halfZ = Math.max(0.4, halfZBase * (1 - Math.pow(vFrac, 1.38) * 0.6));
 
     let x = midX + sx * halfX;
     let z = centerZBase + sZ * halfZ;
     const y = -vFrac * cfg.depth;
 
-    // Multi-octave angular granite rock strata & vertical basalt fractures
-    const edgeCalm = vFrac < 0.04 ? vFrac / 0.04 : 1.0;
-    const bottomPinch = 1.0 - Math.pow(vFrac, 3.0) * 0.55;
-    const strata = Math.round(fbm(x * 0.45 + cfg.seed, y * 0.95, z * 0.45, 3) * 5) / 5;
-    const crag = fbm(x * 0.72 + cfg.seed * 1.7, y * 0.65, z * 0.72, 4);
-    const fissure = Math.abs(fbm(x * 1.6 + cfg.seed, y * 0.32, z * 1.6, 3));
-    const disp = (crag * 0.44 + strata * 0.24 - fissure * 0.16) * edgeCalm * bottomPinch;
+    // Smooth organic geological strata (avoiding harsh step quantization that causes blocky facets)
+    const edgeCalm = vFrac < 0.045 ? vFrac / 0.045 : 1.0;
+    const bottomPinch = 1.0 - Math.pow(vFrac, 3.0) * 0.5;
+    const strataWave = Math.sin(y * 2.4 + fbm(x * 0.35 + cfg.seed, y * 0.4, z * 0.35, 3) * 2.2) * 0.14;
+    const crag = fbm(x * 0.65 + cfg.seed * 1.7, y * 0.58, z * 0.65, 4);
+    const micro = fbm(x * 1.45 + cfg.seed, y * 1.1, z * 1.45, 3) * 0.14;
+    const disp = (crag * 0.42 + strataWave + micro) * edgeCalm * bottomPinch;
 
-    // Keep the gap-facing edge sharply sculpted without jutting into the bridge space
     const onGapSide = cx * cfg.gapDir > 0.35;
-    const radialScale = onGapSide ? 0.52 : 1.0;
+    const radialScale = onGapSide ? 0.48 : 1.0;
     x += cx * disp * radialScale;
-    z += sz * disp * 0.75;
+    z += sz * disp * 0.78;
 
-    // Keep top rim flat at y = 0 so character feet & ferns sit flush
-    const yOff = vFrac > 0.03 && vFrac < 0.96 ? fbm(x * 0.9, y * 1.3 + cfg.seed, z * 0.9, 3) * 0.14 : 0;
-
+    const yOff = vFrac > 0.035 && vFrac < 0.96 ? fbm(x * 0.85, y * 1.2 + cfg.seed, z * 0.85, 3) * 0.11 : 0;
     return { x, y: y + yOff, z };
   };
 
-  const cDark = new THREE.Color("#4f4a48");
-  const cMid = new THREE.Color("#7b746f");
-  const cWarm = new THREE.Color("#8a7b6e");
-  const cMoss = new THREE.Color("#475d2b");
+  const cDeep = new THREE.Color("#4a4542");
+  const cGranite = new THREE.Color("#7d756e");
+  const cWarm = new THREE.Color("#8f7e6f");
+  const cMoss = new THREE.Color("#465b2b");
   const tmp = new THREE.Color();
 
-  // Side walls: (segV + 1) rings × (segU + 1) columns
   for (let v = 0; v <= segV; v++) {
     const vFrac = v / segV;
     for (let u = 0; u <= segU; u++) {
       const uFrac = u / segU;
       const p = ringPoint(uFrac, vFrac);
       positions.push(p.x, p.y, p.z);
-      // Seamless world-space UV projection so Poly Haven 1K cliff PBR textures never stretch
-      uvs.push((p.x * 0.34 + p.z * 0.34) + uFrac * 0.15, p.y * 0.38);
+      uvs.push(p.x * 0.38 + p.z * 0.38, p.y * 0.42);
 
-      // Rich natural vertex coloration (crevice darkening + subtle mossy rim top)
-      const n = noise3(p.x * 0.8 + cfg.seed, p.y * 1.1, p.z * 0.8);
-      tmp.copy(cDark).lerp(cMid, n);
-      tmp.lerp(cWarm, Math.max(0, noise3(p.x * 0.4, p.y * 0.5 + cfg.seed, p.z * 0.4) - 0.5) * 0.65);
-      // Darken deep recesses slightly for dramatic depth
-      const depthShade = 1.0 - vFrac * 0.35;
-      tmp.multiplyScalar(depthShade);
-      // Subtle moss collar near the top 0.45m rim
-      const mossBand = Math.max(0, 1 - Math.abs(p.y) / 0.55) * (0.4 + 0.6 * noise3(p.x * 1.8, cfg.seed, p.z * 1.8));
-      tmp.lerp(cMoss, mossBand * 0.42);
+      const n = noise3(p.x * 0.75 + cfg.seed, p.y * 1.05, p.z * 0.75);
+      tmp.copy(cDeep).lerp(cGranite, n);
+      tmp.lerp(cWarm, Math.max(0, noise3(p.x * 0.35, p.y * 0.45 + cfg.seed, p.z * 0.35) - 0.48) * 0.55);
+      tmp.multiplyScalar(1.0 - vFrac * 0.32);
+      const mossBand = Math.max(0, 1 - Math.abs(p.y) / 0.62) * (0.4 + 0.6 * noise3(p.x * 1.7, cfg.seed, p.z * 1.7));
+      tmp.lerp(cMoss, mossBand * 0.48);
       colors.push(tmp.r, tmp.g, tmp.b);
     }
   }
@@ -123,19 +130,16 @@ function buildSolidCliffGeometry(cfg: CliffConfig): THREE.BufferGeometry {
       const b = a + 1;
       const c = (v + 1) * stride + u;
       const d = c + 1;
-      // Counter-clockwise viewed from OUTSIDE (u goes CCW around +Y, v goes downward -Y)
-      indices.push(a, c, b);
-      indices.push(b, c, d);
+      indices.push(a, c, b, b, c, d);
     }
   }
 
-  // Flat-topped rocky plateau cap (subdivided concentric rings at y = 0 for clean normals & moss blending)
   const capStart = positions.length / 3;
-  const capRings = 6;
+  const capRings = 8;
   const centerX = (cfg.rimX + cfg.outerX) * 0.5;
   positions.push(centerX, 0, centerZBase);
-  uvs.push(centerX * 0.45, centerZBase * 0.45);
-  colors.push(0.54, 0.56, 0.48);
+  uvs.push(centerX * 0.48, centerZBase * 0.48);
+  colors.push(0.46, 0.5, 0.38);
 
   for (let r = 1; r <= capRings; r++) {
     const rf = r / capRings;
@@ -143,28 +147,30 @@ function buildSolidCliffGeometry(cfg: CliffConfig): THREE.BufferGeometry {
       const rim = ringPoint(u / segU, 0);
       const x = THREE.MathUtils.lerp(centerX, rim.x, rf);
       const z = THREE.MathUtils.lerp(centerZBase, rim.z, rf);
-      // Tiny stone surface relief outside the central walkway
-      const awayFromPath = Math.min(1, Math.abs(z - 0.25) / 0.55);
-      const y = (r === capRings ? 0 : fbm(x * 1.5 + cfg.seed, 0.5, z * 1.5, 2) * 0.035 * awayFromPath);
+      const awayFromPath = Math.min(1, Math.abs(z - 0.28) / 0.55);
+      const y = r === capRings ? 0 : fbm(x * 1.4 + cfg.seed, 0.5, z * 1.4, 2) * 0.03 * awayFromPath;
       positions.push(x, y, z);
-      uvs.push(x * 0.45, z * 0.45);
-      const mossMix = Math.min(1, awayFromPath * (0.35 + 0.65 * noise3(x * 1.4, cfg.seed, z * 1.4)));
-      tmp.copy(cMid).lerp(cMoss, mossMix * 0.58);
+      uvs.push(x * 0.48, z * 0.48);
+      const mossMix = Math.min(1, awayFromPath * (0.4 + 0.6 * noise3(x * 1.3, cfg.seed, z * 1.3)));
+      tmp.copy(cGranite).lerp(cMoss, mossMix * 0.62);
+      // Weathered, darker rock lip so the plateau edge reads as broken stone rather than a smooth disc rim
+      if (rf > 0.8) {
+        const lip = (rf - 0.8) / 0.2;
+        const grit = 0.55 + 0.45 * noise3(x * 4.1 + cfg.seed, 1.7, z * 4.1);
+        tmp.lerp(cDeep, lip * 0.5 * grit);
+      }
       colors.push(tmp.r, tmp.g, tmp.b);
     }
   }
 
-  // Inner cap fan (CCW viewed from +Y)
   for (let u = 0; u < segU; u++) {
     indices.push(capStart, capStart + 1 + u, capStart + 1 + u + 1);
   }
-  // Outer cap rings
   for (let r = 1; r < capRings; r++) {
     const row0 = capStart + 1 + (r - 1) * stride;
     const row1 = capStart + 1 + r * stride;
     for (let u = 0; u < segU; u++) {
-      indices.push(row0 + u, row1 + u, row0 + u + 1);
-      indices.push(row0 + u + 1, row1 + u, row1 + u + 1);
+      indices.push(row0 + u, row1 + u, row0 + u + 1, row0 + u + 1, row1 + u, row1 + u + 1);
     }
   }
 
@@ -174,61 +180,77 @@ function buildSolidCliffGeometry(cfg: CliffConfig): THREE.BufferGeometry {
   geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  geo.computeTangents();
   return geo;
 }
 
-function makeRockOutcropGeo(seed: number, rx: number, ry: number, rz: number): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(1, 4);
-  const pos = geo.getAttribute("position") as THREE.BufferAttribute;
-  const uvs = geo.getAttribute("uv") as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const strata = Math.round(fbm(x * 1.4 + seed, y * 2.2, z * 1.4, 3) * 4) / 4;
-    const n = fbm(x * 2.4 + seed, y * 2.4, z * 2.4, 4);
-    const k = 1 + n * 0.28 + strata * 0.1;
-    const px = x * k * rx;
-    const py = y * k * ry;
-    const pz = z * k * rz;
-    pos.setXYZ(i, px, py, pz);
-    uvs.setXY(i, (px + pz) * 0.55, py * 0.55);
-  }
-  geo.computeVertexNormals();
-  return geo;
+/** Extracts individual centered Mesh prototypes from a multi-node Poly Haven GLTF asset. */
+function extractCenteredVariants(
+  root: THREE.Object3D,
+  opts: { isFoliage?: boolean; windUniform?: { value: number }; tint?: THREE.Color } = {},
+): THREE.Mesh[] {
+  const variants: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const clone = m.clone();
+    clone.position.set(0, 0, 0);
+    clone.rotation.set(0, 0, 0);
+    clone.scale.set(1, 1, 1);
+    clone.castShadow = true;
+    clone.receiveShadow = true;
+
+    const origMat = m.material as THREE.MeshStandardMaterial;
+    if (origMat && origMat.isMeshStandardMaterial) {
+      const mat = origMat.clone();
+      if (opts.tint) mat.color.multiply(opts.tint);
+      if (opts.isFoliage) {
+        mat.side = THREE.DoubleSide;
+        mat.alphaTest = 0.36;
+        mat.transparent = false;
+        mat.roughness = Math.min(0.88, Math.max(0.55, mat.roughness));
+        if (opts.windUniform) {
+          const uWind = opts.windUniform;
+          mat.customProgramCacheKey = () => `sb-foliage-wind-${mat.name || "leaf"}`;
+          mat.onBeforeCompile = (shader) => {
+            shader.uniforms.uWind = uWind;
+            shader.vertexShader = shader.vertexShader
+              .replace("#include <common>", "#include <common>\nuniform float uWind;")
+              .replace(
+                "#include <begin_vertex>",
+                `#include <begin_vertex>
+                 float hFactor = clamp(position.y * 2.4, 0.0, 1.0);
+                 vec3 wOrigin = vec3(modelMatrix[3][0], modelMatrix[3][1], modelMatrix[3][2]);
+                 float breeze = sin(uWind * 1.45 + wOrigin.x * 1.7 + wOrigin.z * 1.3) * 0.65
+                              + sin(uWind * 2.65 + wOrigin.x * 3.1) * 0.35;
+                 transformed.x += breeze * 0.022 * hFactor * hFactor;
+                 transformed.z += breeze * 0.012 * hFactor * hFactor;`,
+              );
+          };
+        }
+      } else {
+        // Photogrammetry rock & moss: rich micro-normal depth + baked AO
+        mat.normalScale.set(1.35, 1.35);
+        mat.aoMapIntensity = 1.15;
+        mat.envMapIntensity = 0.75;
+      }
+      clone.material = mat;
+    }
+    variants.push(clone);
+  });
+  return variants;
 }
 
 export interface TerrainHandle {
   group: THREE.Group;
+  ready: Promise<void>;
   update: (time: number) => void;
   textures: THREE.Texture[];
 }
 
-export const LEFT_CLIFF: CliffConfig = {
-  rimX: -0.85,
-  outerX: -10.5,
-  zMin: -2.5,
-  zMax: 2.35,
-  depth: 9.2,
-  gapDir: 1,
-  rimRetreat: 2.45,
-  seed: 3.1,
-};
-
-export const RIGHT_CLIFF: CliffConfig = {
-  rimX: 2.45,
-  outerX: 11.4,
-  zMin: -2.6,
-  zMax: 2.5,
-  depth: 9.2,
-  gapDir: -1,
-  rimRetreat: 2.55,
-  seed: 8.7,
-};
-
-export function createTerrain(quality: "high" | "low", pathZ: number): TerrainHandle {
+export function createTerrain(quality: "high" | "low", pathZ: number, onUpdate?: () => void): TerrainHandle {
   const group = new THREE.Group();
-  group.name = "cliffs-and-foliage";
+  group.name = "photogrammetry-cliffs-and-botanicals";
 
   const texLoader = new THREE.TextureLoader();
   const loadTile = (url: string, srgb: boolean) => {
@@ -249,25 +271,16 @@ export function createTerrain(quality: "high" | "low", pathZ: number): TerrainHa
   const cliffMat = new THREE.MeshStandardMaterial({
     map: cliffDiff,
     normalMap: cliffNor,
-    normalScale: new THREE.Vector2(1.55, 1.55),
+    normalScale: new THREE.Vector2(1.45, 1.45),
     roughnessMap: cliffRough,
-    roughness: 0.94,
+    roughness: 0.92,
     metalness: 0.04,
     vertexColors: true,
-    color: new THREE.Color("#8a837e"),
+    color: new THREE.Color("#968e88"),
+    envMapIntensity: 0.72,
   });
 
-  const outcropMat = new THREE.MeshStandardMaterial({
-    map: rockDiff,
-    normalMap: rockNor,
-    normalScale: new THREE.Vector2(1.35, 1.35),
-    roughnessMap: rockRough,
-    roughness: 0.92,
-    metalness: 0.05,
-    color: new THREE.Color("#69635f"),
-  });
-
-  // Main solid sculpted granite cliffs (left & right)
+  // Structural cliff cores (smooth tangent-mapped granite, zero low-poly icosahedron balls!)
   for (const cfg of [LEFT_CLIFF, RIGHT_CLIFF]) {
     const mesh = new THREE.Mesh(buildSolidCliffGeometry(cfg), cliffMat);
     mesh.castShadow = true;
@@ -275,42 +288,17 @@ export function createTerrain(quality: "high" | "low", pathZ: number): TerrainHa
     group.add(mesh);
   }
 
-  // Grounded rocky ledge outcrops tucked tightly into cliff faces & foreground shoulders
-  const outcropSpecs: [number, number, number, number, number, number, number][] = [
-    // Left cliff shoulder & dramatic craggy wall buttresses
-    [-2.5, -0.35, 1.95, 1.35, 0.72, 0.95, 1.2],
-    [-4.3, -0.25, 2.05, 1.65, 0.85, 1.05, 2.4],
-    [-1.45, -1.65, 1.25, 0.92, 1.35, 0.82, 3.6],
-    [-2.85, -2.55, 1.65, 1.25, 1.85, 1.1, 4.8],
-    [-5.6, -1.2, 2.1, 1.8, 1.6, 1.25, 5.5],
-    // Right cliff shoulder & craggy base buttresses (keeping diagonal forearm pocket clear!)
-    [3.85, -0.28, 2.05, 1.45, 0.72, 1.0, 7.1],
-    [5.6, -0.35, 2.15, 1.85, 0.95, 1.15, 8.3],
-    [3.55, -2.85, 1.55, 1.15, 1.65, 0.95, 9.4],
-    [5.2, -2.1, 1.85, 1.5, 1.7, 1.1, 10.6],
-  ];
-
-  for (const [x, y, z, rx, ry, rz, seed] of outcropSpecs) {
-    const m = new THREE.Mesh(makeRockOutcropGeo(seed, rx, ry, rz), outcropMat);
-    m.position.set(x, y, z);
-    m.rotation.set(seed * 0.2, seed * 0.7, seed * 0.15);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    group.add(m);
-  }
-
-  /* ------------------ curved tapered forest-olive grass ------------------- */
+  /* ------------------ curved tapered forest-meadow grass ------------------ */
   const bladeGeo = new THREE.BufferGeometry();
-  // 3-segment gracefully arched tapered grass blade (not a flat rigid spike!)
   bladeGeo.setAttribute(
     "position",
     new THREE.Float32BufferAttribute(
       [
-        -0.015, 0.0, 0.0, 0.015, 0.0, 0.0, -0.011, 0.36, 0.015,
-        0.015, 0.0, 0.0, 0.011, 0.36, 0.015, -0.011, 0.36, 0.015,
-        -0.011, 0.36, 0.015, 0.011, 0.36, 0.015, -0.006, 0.72, 0.055,
-        0.011, 0.36, 0.015, 0.006, 0.72, 0.055, -0.006, 0.72, 0.055,
-        -0.006, 0.72, 0.055, 0.006, 0.72, 0.055, 0.0, 1.0, 0.125,
+        -0.013, 0.0, 0.0, 0.013, 0.0, 0.0, -0.009, 0.36, 0.014,
+        0.013, 0.0, 0.0, 0.009, 0.36, 0.014, -0.009, 0.36, 0.014,
+        -0.009, 0.36, 0.014, 0.009, 0.36, 0.014, -0.005, 0.72, 0.05,
+        0.009, 0.36, 0.014, 0.005, 0.72, 0.05, -0.005, 0.72, 0.05,
+        -0.005, 0.72, 0.05, 0.005, 0.72, 0.05, 0.0, 1.0, 0.11,
       ],
       3,
     ),
@@ -319,24 +307,21 @@ export function createTerrain(quality: "high" | "low", pathZ: number): TerrainHa
     "uv",
     new THREE.Float32BufferAttribute(
       [
-        0, 0, 1, 0, 0, 0.36,
-        1, 0, 1, 0.36, 0, 0.36,
-        0, 0.36, 1, 0.36, 0, 0.72,
-        1, 0.36, 1, 0.72, 0, 0.72,
+        0, 0, 1, 0, 0, 0.36, 1, 0, 1, 0.36, 0, 0.36,
+        0, 0.36, 1, 0.36, 0, 0.72, 1, 0.36, 1, 0.72, 0, 0.72,
         0, 0.72, 1, 0.72, 0.5, 1,
       ],
       2,
     ),
   );
   bladeGeo.computeVertexNormals();
-  const bladeCol = new Float32Array((bladeGeo.getAttribute("position").count) * 3);
   const bPos = bladeGeo.getAttribute("position");
-  const gRoot = new THREE.Color("#1f3514");
-  const gTip = new THREE.Color("#637d32");
+  const bladeCol = new Float32Array(bPos.count * 3);
+  const gRoot = new THREE.Color("#213417");
+  const gTip = new THREE.Color("#5f7833");
   const gt = new THREE.Color();
   for (let i = 0; i < bPos.count; i++) {
-    const h = bPos.getY(i);
-    gt.copy(gRoot).lerp(gTip, Math.pow(h, 0.75));
+    gt.copy(gRoot).lerp(gTip, Math.pow(bPos.getY(i), 0.75));
     bladeCol[i * 3] = gt.r;
     bladeCol[i * 3 + 1] = gt.g;
     bladeCol[i * 3 + 2] = gt.b;
@@ -346,7 +331,7 @@ export function createTerrain(quality: "high" | "low", pathZ: number): TerrainHa
   const windUniform = { value: 0 };
   const grassMat = new THREE.MeshStandardMaterial({
     color: "#ffffff",
-    roughness: 0.82,
+    roughness: 0.84,
     metalness: 0.02,
     side: THREE.DoubleSide,
     vertexColors: true,
@@ -360,17 +345,16 @@ export function createTerrain(quality: "high" | "low", pathZ: number): TerrainHa
         `#include <begin_vertex>
          #ifdef USE_INSTANCING
            vec2 wp = vec2(instanceMatrix[3].x, instanceMatrix[3].z);
-           float gust = sin(uWind * 1.5 + wp.x * 1.4 + wp.y * 1.1) * 0.65 + sin(uWind * 2.6 + wp.x * 2.9) * 0.35;
-           transformed.x += gust * 0.075 * uv.y * uv.y;
-           transformed.z += gust * 0.035 * uv.y * uv.y;
+           float gust = sin(uWind * 1.45 + wp.x * 1.4 + wp.y * 1.1) * 0.65 + sin(uWind * 2.55 + wp.x * 2.8) * 0.35;
+           transformed.x += gust * 0.065 * uv.y * uv.y;
+           transformed.z += gust * 0.03 * uv.y * uv.y;
          #endif`,
       );
   };
 
-  const grassCount = quality === "high" ? 5600 : 2400;
+  const grassCount = quality === "high" ? 5200 : 2200;
   const grass = new THREE.InstancedMesh(bladeGeo, grassMat, grassCount);
   grass.receiveShadow = true;
-
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
@@ -378,37 +362,33 @@ export function createTerrain(quality: "high" | "low", pathZ: number): TerrainHa
   const sc = new THREE.Vector3();
   const col = new THREE.Color();
   const rg = rng(303);
-
   let gi = 0;
-  const scatterGrass = (cfg: CliffConfig, count: number) => {
-    const minX = Math.min(cfg.rimX, cfg.outerX) + 0.12;
-    const maxX = Math.max(cfg.rimX, cfg.outerX) - 0.12;
-    let tries = 0;
-    while (count > 0 && gi < grassCount && tries < 40000) {
-      tries++;
-      // Bias grass toward the visible front rim & rocky shoulders
-      const x = THREE.MathUtils.lerp(minX, maxX, Math.pow(rg(), cfg.gapDir > 0 ? 0.55 : 1.7));
-      const zBias = rg() > 0.3 ? 0.55 + rg() * 0.43 : rg();
-      const z = THREE.MathUtils.lerp(cfg.zMin + 0.3, cfg.zMax - 0.25, zBias);
 
-      // Keep the walking path cleanly clear so feet read sharply on the rock plateau
-      if (Math.abs(z - pathZ) < 0.38) continue;
-      // Stay cleanly within cliff perimeter
+  const scatterGrass = (cfg: CliffConfig, target: number) => {
+    const minX = Math.min(cfg.rimX, cfg.outerX) + 0.14;
+    const maxX = Math.max(cfg.rimX, cfg.outerX) - 0.14;
+    let tries = 0;
+    while (target > 0 && gi < grassCount && tries < 36000) {
+      tries++;
+      const x = THREE.MathUtils.lerp(minX, maxX, Math.pow(rg(), cfg.gapDir > 0 ? 0.58 : 1.65));
+      const zBias = rg() > 0.28 ? 0.52 + rg() * 0.45 : rg();
+      const z = THREE.MathUtils.lerp(cfg.zMin + 0.32, cfg.zMax - 0.28, zBias);
+      if (Math.abs(z - pathZ) < 0.36) continue;
       const dx = (x - (cfg.rimX + cfg.outerX) * 0.5) / (Math.abs(cfg.rimX - cfg.outerX) * 0.5);
       const dz = (z - (cfg.zMin + cfg.zMax) * 0.5) / ((cfg.zMax - cfg.zMin) * 0.5);
-      if (Math.pow(Math.abs(dx), 2.2) + Math.pow(Math.abs(dz), 2.2) > 0.92) continue;
+      if (Math.pow(Math.abs(dx), 2.2) + Math.pow(Math.abs(dz), 2.2) > 0.9) continue;
 
-      const h = 0.11 + rg() * 0.22;
-      e.set((rg() - 0.5) * 0.35, rg() * Math.PI * 2, (rg() - 0.5) * 0.35);
+      const h = 0.09 + rg() * 0.18;
+      e.set((rg() - 0.5) * 0.32, rg() * Math.PI * 2, (rg() - 0.5) * 0.32);
       q.setFromEuler(e);
       v.set(x, -0.01, z);
-      sc.set(0.85 + rg() * 0.55, h, 0.85 + rg() * 0.55);
+      sc.set(0.85 + rg() * 0.5, h, 0.85 + rg() * 0.5);
       m4.compose(v, q, sc);
       grass.setMatrixAt(gi, m4);
-      col.setHSL(0.24 + rg() * 0.06, 0.38 + rg() * 0.16, 0.42 + rg() * 0.22);
+      col.setHSL(0.24 + rg() * 0.055, 0.36 + rg() * 0.16, 0.4 + rg() * 0.2);
       grass.setColorAt(gi, col);
       gi++;
-      count--;
+      target--;
     }
   };
   scatterGrass(LEFT_CLIFF, Math.floor(grassCount * 0.55));
@@ -416,87 +396,217 @@ export function createTerrain(quality: "high" | "low", pathZ: number): TerrainHa
   grass.count = gi;
   group.add(grass);
 
-  /* ----------------- subtle nestled pastel wildflower buds ---------------- */
-  const flowerGeo = new THREE.SphereGeometry(1, 7, 6);
-  const flowerMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.92, metalness: 0.0 });
-  const flowerCount = quality === "high" ? 180 : 90;
-  const flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
-  const petals = ["#d69cb7", "#e6ddd0", "#b8a6d6", "#e0cf9c"].map((h) => new THREE.Color(h));
-  const rf = rng(707);
-  const flowerSpots: [number, number, number][] = [
-    [-3.8, 0.12, 1.85], [-4.6, 0.14, 1.72], [-2.9, 0.1, 1.65], [-2.1, 0.08, 1.48],
-    [-5.3, 0.1, 1.95], [-1.55, 0.06, 1.32], [3.2, 0.08, 1.55], [4.3, 0.1, 1.72], [5.1, 0.12, 1.62],
-  ];
-  let fi = 0;
-  for (const [fx, fy, fz] of flowerSpots) {
-    const cluster = Math.floor(flowerCount / flowerSpots.length);
-    for (let k = 0; k < cluster && fi < flowerCount; k++) {
-      const fs = 0.016 + rf() * 0.022;
-      v.set(fx + (rf() - 0.5) * 0.85, fy + rf() * 0.16, fz + (rf() - 0.5) * 0.55);
-      m4.compose(v, q.identity(), sc.set(fs, fs * 0.72, fs));
-      flowers.setMatrixAt(fi, m4);
-      flowers.setColorAt(fi, petals[Math.floor(rf() * petals.length)]);
-      fi++;
-    }
-  }
-  flowers.count = fi;
-  group.add(flowers);
-
-  /* ------------------ real 3D Poly Haven photogrammetry ferns ------------- */
+  /* ======================================================================== */
+  /*  REAL PHOTOGRAMMETRY 3D ROCKS, MOSSY BOULDERS & MULTI-SPECIES PLANTS     */
+  /* ======================================================================== */
   const gltfLoader = new GLTFLoader();
-  gltfLoader.load(
-    "/models/foliage/fern_02_1k.gltf",
-    (gltf) => {
-      const proto = gltf.scene;
-      proto.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (mesh.isMesh) {
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          const m = mesh.material as THREE.MeshStandardMaterial;
-          if (m && m.isMeshStandardMaterial) {
-            m.side = THREE.DoubleSide;
-            m.roughness = 0.75;
-            m.color.multiplyScalar(0.92);
-          }
-        }
-      });
+  const safeLoad = (url: string) =>
+    gltfLoader.loadAsync(url).catch(() => null);
 
-      // Curated botanical placements framing left shoulder, foreground corner, & right rim
-      const placements: [number, number, number, number, number, number][] = [
-        // Left cliff edge & lower-left foreground lush botanical frame (matches reference!)
-        [-4.9, 0.0, 1.85, 1.65, 0.4, 0.12],
-        [-4.1, -0.02, 1.75, 1.35, 1.7, 0.08],
-        [-3.25, 0.0, 1.62, 1.15, 2.8, 0.05],
-        [-2.35, 0.0, 1.48, 0.95, 0.9, 0.06],
-        [-1.65, -0.02, 1.32, 0.82, 4.1, 0.08],
-        [-1.35, -0.04, -0.95, 0.92, 5.2, -0.05],
-        [-2.8, 0.0, -1.25, 1.15, 2.2, -0.04],
-        [-4.5, -0.75, 2.15, 1.55, 0.6, 0.28], // lower-left overhanging rock cluster
-        [-2.2, -0.85, 1.68, 1.05, 1.9, 0.34],
-        // Right cliff rim & natural greenery pockets (keeping glowing blue wrist actuator & violet forearm unobstructed)
-        [3.35, 0.0, 1.52, 0.92, 3.6, 0.06],
-        [4.15, 0.0, 1.72, 1.18, 1.2, 0.08],
-        [5.1, 0.0, 1.84, 1.38, 4.7, 0.1],
-        [3.45, 0.0, -1.1, 0.88, 0.5, -0.05],
-        [4.65, 0.0, -1.35, 1.12, 2.9, -0.04],
-        [4.35, -0.72, 1.98, 1.15, 3.1, 0.25],
+  const ready = Promise.all([
+    // 1. Laser-scanned vertical cliff rock faces (rock_face_01) framing foreground chasm walls
+    safeLoad("/models/nature/rock_face_01/rock_face_01_1k.gltf").then((gltf) => {
+      if (!gltf) return;
+      const faces = extractCenteredVariants(gltf.scene, { tint: new THREE.Color("#736d68") });
+      if (!faces.length) return;
+      const proto = faces[0];
+
+      const wallPlacements: [number, number, number, number, number, number, number, number, number][] = [
+        [-2.85, -3.55, 2.32, 1.05, 1.05, 0.95, 0.04, 0.18, -0.03],
+        [-5.45, -3.95, 2.52, 1.25, 1.18, 1.05, 0.02, 0.08, 0.02],
+        [-1.38, -3.55, 1.48, 0.76, 0.98, 0.76, 0.05, 0.92, -0.06],
+        [4.85, -3.68, 2.38, -1.08, 1.06, 0.96, 0.03, -0.16, 0.03],
+        [7.25, -4.05, 2.52, -1.25, 1.18, 1.05, 0.02, -0.06, -0.02],
       ];
 
-      const subset = quality === "high" ? placements : placements.slice(0, 10);
-      for (const [x, y, z, s, rotY, tiltX] of subset) {
-        const clone = proto.clone(true);
-        clone.position.set(x, y, z);
-        clone.scale.setScalar(s);
-        clone.rotation.set(tiltX, rotY, 0);
-        group.add(clone);
+      for (const [x, y, z, sx, sy, sz, rx, ry, rz] of wallPlacements) {
+        const inst = proto.clone();
+        inst.position.set(x, y, z);
+        inst.scale.set(sx, sy, sz);
+        inst.rotation.set(rx, ry, rz);
+        group.add(inst);
       }
-    },
-    undefined,
-    () => {
-      // Non-fatal: instanced grass + wildflowers remain visible if GLTF is aborted during unmount
-    },
-  );
+      onUpdate?.();
+    }),
+
+    // 2. Six distinct laser-scanned mossy photogrammetry boulders (color-matched to dark granite cliffs & clear of forearm!)
+    safeLoad("/models/nature/rock_moss_set_01/rock_moss_set_01_1k.gltf").then((gltf) => {
+      if (!gltf) return;
+      const rocks = extractCenteredVariants(gltf.scene, { tint: new THREE.Color("#6e6b66") });
+      if (!rocks.length) return;
+
+      const boulderPlacements: [number, number, number, number, number, number, number, number][] = [
+        [0, -4.65, -0.45, 1.95, 1.05, 0.35, 0.05, -0.04],
+        [1, -3.05, -0.52, 1.85, 0.78, 1.45, 0.04, -0.05],
+        [3, -1.72, -0.58, 1.52, 0.54, 2.35, 0.04, -0.06],
+        [4, -3.65, -1.55, 2.22, 0.96, 0.85, 0.12, -0.05],
+        [2, -5.95, -0.38, 2.08, 1.18, 2.9, 0.04, 0.03],
+        [5, -2.35, -0.46, -1.45, 0.76, 4.1, -0.04, 0.02],
+        // Right cliff mossy boulders kept strictly right of x = 3.85 so wrist gimbal & forearm stay 100% clear!
+        [1, 4.45, -0.50, 1.85, 0.82, 3.65, 0.05, 0.05],
+        [4, 5.85, -0.42, 1.98, 1.08, 1.15, 0.05, 0.04],
+        [0, 5.15, -1.55, 2.22, 0.98, 2.4, 0.12, 0.05],
+        [3, 4.35, -0.44, -1.48, 0.78, 0.7, -0.04, 0.02],
+      ];
+
+      for (const [idx, x, y, z, s, ry, rx, rz] of boulderPlacements) {
+        const inst = rocks[idx % rocks.length].clone();
+        inst.position.set(x, y, z);
+        inst.scale.setScalar(s);
+        inst.rotation.set(rx, ry, rz);
+        group.add(inst);
+      }
+
+      // Small half-buried rim stones along the camera-facing lip and chasm edge (kept off the walking path)
+      // to break up the smooth plateau outline.
+      const rRim = rng(4417);
+      const rimStones: [number, number][] = [];
+      for (let i = 0; i < (quality === "high" ? 14 : 8); i++) rimStones.push([-5.6 + i * 0.36 + rRim() * 0.2, 2.08 + rRim() * 0.22]);
+      for (let i = 0; i < (quality === "high" ? 10 : 6); i++) rimStones.push([3.1 + i * 0.36 + rRim() * 0.2, 2.18 + rRim() * 0.22]);
+      for (const z of [-1.9, -1.45, -1.0, -0.55, 1.05, 1.5, 1.95]) {
+        rimStones.push([-0.98 - rRim() * 0.14, z]);
+        rimStones.push([2.68 + rRim() * 0.14, z]);
+      }
+      rimStones.forEach(([x, z], i) => {
+        if (Math.abs(z - pathZ) < 0.55 && (x > -1.3 && x < 3.0)) return;
+        const inst = rocks[(i * 5 + 1) % rocks.length].clone();
+        const s = 0.1 + rRim() * 0.12;
+        inst.position.set(x, -0.1 - rRim() * 0.06, z);
+        inst.scale.setScalar(s);
+        inst.rotation.set((rRim() - 0.5) * 0.4, rRim() * Math.PI * 2, (rRim() - 0.5) * 0.4);
+        group.add(inst);
+      });
+      onUpdate?.();
+    }),
+
+    // 3. Real 3D woody green shrubs (lush multi-height clusters seated cleanly above rock shoulders)
+    safeLoad("/models/nature/shrub_03/shrub_03_1k.gltf").then((gltf) => {
+      if (!gltf) return;
+      const shrubs = extractCenteredVariants(gltf.scene, {
+        isFoliage: true,
+        windUniform,
+        tint: new THREE.Color("#a6bf92"),
+      });
+      if (!shrubs.length) return;
+
+      const placements: [number, number, number, number, number, number][] = [
+        [-4.95, 0.18, 1.75, 2.65, 0.4, 0],
+        [-4.15, 0.14, 1.62, 2.35, 1.9, 1],
+        [-3.25, 0.08, 1.52, 2.05, 3.4, 2],
+        [-2.35, 0.04, 1.36, 1.85, 5.0, 3],
+        [-1.55, 0.02, 1.18, 1.55, 2.2, 1],
+        [-3.85, 0.04, -1.22, 2.15, 1.1, 0],
+        [-2.05, 0.02, -1.05, 1.75, 4.3, 2],
+        [3.65, 0.04, 1.38, 1.75, 2.7, 1],
+        [4.45, 0.12, 1.62, 2.25, 0.8, 0],
+        [5.35, 0.16, 1.78, 2.55, 4.1, 2],
+        [3.85, 0.04, -1.16, 1.85, 5.4, 3],
+        [5.05, 0.06, -1.34, 2.15, 1.6, 1],
+      ];
+
+      const list = quality === "high" ? placements : placements.slice(0, 8);
+      for (const [x, y, z, s, ry, vi] of list) {
+        const inst = shrubs[vi % shrubs.length].clone();
+        inst.position.set(x, y, z);
+        inst.scale.setScalar(s);
+        inst.rotation.y = ry;
+        group.add(inst);
+      }
+      onUpdate?.();
+    }),
+
+    // 4. Individual centered 3D forest ferns (lush layered botanical fronds)
+    safeLoad("/models/foliage/fern_02_1k.gltf").then((gltf) => {
+      if (!gltf) return;
+      const ferns = extractCenteredVariants(gltf.scene, {
+        isFoliage: true,
+        windUniform,
+        tint: new THREE.Color("#9db587"),
+      });
+      if (!ferns.length) return;
+
+      const placements: [number, number, number, number, number, number][] = [
+        [-4.55, 0.22, 1.86, 1.75, 0.6, 0],
+        [-3.65, 0.16, 1.70, 1.52, 2.1, 1],
+        [-2.75, 0.10, 1.56, 1.36, 3.8, 2],
+        [-1.85, 0.05, 1.28, 1.18, 5.1, 3],
+        [-1.22, 0.01, 0.98, 0.98, 1.4, 2],
+        [-1.36, 0.01, -0.82, 1.12, 4.5, 1],
+        [-2.65, 0.04, -1.15, 1.38, 2.6, 0],
+        [3.32, 0.02, 1.22, 1.08, 3.2, 2],
+        [4.05, 0.10, 1.52, 1.38, 1.5, 1],
+        [4.95, 0.18, 1.72, 1.65, 4.9, 0],
+        [3.42, 0.02, -0.92, 1.12, 0.7, 3],
+        [4.55, 0.05, -1.24, 1.38, 2.8, 1],
+      ];
+
+      const list = quality === "high" ? placements : placements.slice(0, 8);
+      for (const [x, y, z, s, ry, vi] of list) {
+        const inst = ferns[vi % ferns.length].clone();
+        inst.position.set(x, y, z);
+        inst.scale.setScalar(s);
+        inst.rotation.y = ry;
+        group.add(inst);
+      }
+      onUpdate?.();
+    }),
+
+    // 5. Real 3D flowering wild plants (celandine_01) & botanical grass tufts (grass_bermuda_01)
+    safeLoad("/models/nature/celandine_01/celandine_01_1k.gltf").then((gltf) => {
+      if (!gltf) return;
+      const blooms = extractCenteredVariants(gltf.scene, {
+        isFoliage: true,
+        windUniform,
+        tint: new THREE.Color("#f5e6ee"),
+      });
+      if (!blooms.length) return;
+
+      const spots: [number, number, number, number, number, number][] = [
+        [-4.25, 0.22, 1.90, 2.05, 0.8, 2],
+        [-3.45, 0.16, 1.75, 1.85, 2.4, 3],
+        [-2.55, 0.08, 1.58, 1.65, 4.1, 0],
+        [-1.65, 0.03, 1.32, 1.45, 1.3, 1],
+        [-4.85, 0.25, 1.98, 2.15, 3.5, 2],
+        [3.68, 0.04, 1.44, 1.55, 2.9, 3],
+        [4.48, 0.14, 1.68, 1.85, 0.6, 2],
+        [5.18, 0.18, 1.84, 1.95, 4.7, 1],
+      ];
+
+      const list = quality === "high" ? spots : spots.slice(0, 5);
+      for (const [x, y, z, s, ry, vi] of list) {
+        const inst = blooms[vi % blooms.length].clone();
+        inst.position.set(x, y, z);
+        inst.scale.setScalar(s);
+        inst.rotation.y = ry;
+        group.add(inst);
+      }
+      onUpdate?.();
+    }),
+
+    safeLoad("/models/nature/grass_bermuda_01/grass_bermuda_01_1k.gltf").then((gltf) => {
+      if (!gltf) return;
+      const tufts = extractCenteredVariants(gltf.scene, {
+        isFoliage: true,
+        windUniform,
+        tint: new THREE.Color("#96b27e"),
+      }).filter((m) => (m.geometry.getAttribute("position")?.count ?? 0) >= 90);
+      if (!tufts.length) return;
+
+      const rTuft = rng(919);
+      const count = quality === "high" ? 32 : 16;
+      for (let i = 0; i < count; i++) {
+        const isLeft = i < count * 0.56;
+        const x = isLeft ? -1.1 - rTuft() * 4.2 : 2.85 + rTuft() * 3.4;
+        const z = rTuft() > 0.3 ? 0.8 + rTuft() * 1.05 : -0.65 - rTuft() * 0.9;
+        const inst = tufts[i % tufts.length].clone();
+        inst.position.set(x, 0.0, z);
+        inst.scale.setScalar(1.55 + rTuft() * 0.95);
+        inst.rotation.y = rTuft() * Math.PI * 2;
+        group.add(inst);
+      }
+      onUpdate?.();
+    }),
+  ]).then(() => {});
 
   const update = (time: number) => {
     windUniform.value = time;
@@ -504,6 +614,7 @@ export function createTerrain(quality: "high" | "low", pathZ: number): TerrainHa
 
   return {
     group,
+    ready,
     update,
     textures: [cliffDiff, cliffNor, cliffRough, rockDiff, rockNor, rockRough],
   };

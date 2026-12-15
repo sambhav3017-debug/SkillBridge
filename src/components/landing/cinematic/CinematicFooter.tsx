@@ -155,7 +155,7 @@ export default function CinematicFooter() {
             </h4>
             <ul className="space-y-2.5 text-sm text-[#596579] dark:text-[#A7B0BE]">
               <li>
-                <Link href="/#opportunities" className="hover:text-[#161B2E] dark:hover:text-white transition-colors">
+                <Link href="/#opportunity" className="hover:text-[#161B2E] dark:hover:text-white transition-colors">
                   Opportunities
                 </Link>
               </li>

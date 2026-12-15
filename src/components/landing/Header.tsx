@@ -100,7 +100,7 @@ export default function Header() {
 
           {/* Action Controls: Theme Toggle, Settings & Spotlight Search */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <div className="hidden sm:block">
+            <div className="hidden sm:block sb-hero-toggle">
               <ThemeToggle compact />
             </div>
 
@@ -117,14 +117,14 @@ export default function Header() {
                 title={t.header.settingsBtnTitle}
                 className={`group grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A8FF]/60 ${
                   activePanel === "settings"
-                    ? "bg-black/[0.08] text-slate-900 border-black/[0.18] dark:bg-white/[0.12] dark:text-white dark:border-white/[0.22] dark:ring-1 dark:ring-[#00E5FF]/50 shadow-xs"
-                    : "bg-white/75 hover:bg-white text-slate-700 hover:text-slate-900 border-slate-200/80 dark:bg-[#0A1019]/75 dark:hover:bg-[#0E1724] dark:text-[#A8B8C9] dark:hover:text-white dark:border-white/[0.12] backdrop-blur-md"
+                    ? "bg-white text-[#0284C7] border-[#0284C7]/40 ring-1 ring-[#0284C7]/25 shadow-xs"
+                    : "bg-white/70 hover:bg-white/95 text-slate-700 hover:text-[#0284C7] border-white/80 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.18)] backdrop-blur-md"
                 }`}
               >
                 <Settings
                   size={15}
                   className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:size-[16px] ${
-                    activePanel === "settings" ? "rotate-90 text-slate-900 dark:text-white" : "group-hover:rotate-45"
+                    activePanel === "settings" ? "rotate-90 text-[#0284C7]" : "group-hover:rotate-45"
                   }`}
                 />
               </button>
@@ -150,8 +150,8 @@ export default function Header() {
                 title={t.header.searchBtnTitle}
                 className={`group grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A8FF]/60 ${
                   activePanel === "search"
-                    ? "bg-black/[0.08] text-slate-900 border-black/[0.18] dark:bg-white/[0.12] dark:text-white dark:border-white/[0.22] dark:ring-1 dark:ring-[#00E5FF]/50 shadow-xs"
-                    : "bg-white/75 hover:bg-white text-slate-700 hover:text-slate-900 border-slate-200/80 dark:bg-[#0A1019]/75 dark:hover:bg-[#0E1724] dark:text-[#A8B8C9] dark:hover:text-white dark:border-white/[0.12] backdrop-blur-md"
+                    ? "bg-white text-[#0284C7] border-[#0284C7]/40 ring-1 ring-[#0284C7]/25 shadow-xs"
+                    : "bg-white/70 hover:bg-white/95 text-slate-700 hover:text-[#0284C7] border-white/80 shadow-[0_4px_14px_-6px_rgba(15,23,42,0.18)] backdrop-blur-md"
                 }`}
               >
                 <Search
@@ -175,7 +175,7 @@ export default function Header() {
 
             <button
               type="button"
-              className="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full text-[#202536] dark:text-slate-100 bg-white/70 dark:bg-[#070b14]/70 border border-slate-200/80 dark:border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.08)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.4)] backdrop-blur-xl transition-all duration-200 hover:scale-105 hover:bg-white/90 dark:hover:bg-white/[0.14] hover:border-sb-cyan/50 active:scale-95 focus-visible:ring-2 focus-visible:ring-sb-cyan lg:hidden"
+              className="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full text-[#202536] bg-white/70 border border-white/80 shadow-[0_4px_16px_rgba(15,23,42,0.12)] backdrop-blur-xl transition-all duration-200 hover:scale-105 hover:bg-white/95 hover:border-sb-cyan/50 active:scale-95 focus-visible:ring-2 focus-visible:ring-sb-cyan lg:hidden"
               aria-expanded={open}
               aria-controls="mobile-menu"
               aria-label={open ? "Close menu" : "Open menu"}

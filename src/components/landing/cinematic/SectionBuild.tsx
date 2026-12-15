@@ -36,21 +36,21 @@ const TRACKS: Record<TrackKey, ProjectTrack> = {
     label: "Full-Stack Web",
     repo: "skillbridge-portal-core",
     branch: "main",
-    title: "Distributed Enterprise Exchange",
+    title: "Internship Matching Portal",
     summary:
-      "A high-throughput talent-matching engine built with Next.js App Router, real-time WebSocket pipelines, and role-based cryptographic verification.",
+      "A full-stack app that matches students to openings. Built with Next.js, live updates over WebSockets, and role-based access for students, faculty and recruiters.",
     architectureNodes: [
       { name: "Client Mesh", type: "React 19 / Tailwind", status: "synced" },
       { name: "Edge Gateway", type: "Next.js Route Handlers", status: "active" },
       { name: "Relational Store", type: "PostgreSQL & Prisma", status: "synced" },
     ],
-    codeSnippet: `// Cryptographic Skill Verification Node
-export async function verifySkillCommit(token: string) {
-  const proof = await verifyCredentialProof(token);
+    codeSnippet: `// Check a reviewer-signed skill badge
+export async function verifySkillBadge(token: string) {
+  const badge = await verifyBadgeToken(token);
   return {
-    verified: proof.isValid,
-    score: proof.competencyScore, // 94% Verified
-    signature: proof.issuerSignature,
+    verified: badge.isValid,
+    score: badge.reviewScore,
+    reviewer: badge.issuedBy,
   };
 }`,
     testsPassed: 32,
@@ -62,15 +62,15 @@ export async function verifySkillCommit(token: string) {
     label: "AI & Data Intelligence",
     repo: "skill-graph-inference",
     branch: "release/v2",
-    title: "Autonomous Skill Graph & RAG Evaluator",
+    title: "Project Feedback Assistant",
     summary:
-      "Vector-indexed semantic matching pipeline extracting verified technical aptitudes from student commit histories and research papers.",
+      "A tool that reads a student repository, summarises the skills it shows, and drafts review notes for a mentor to check and approve.",
     architectureNodes: [
       { name: "Vector Index", type: "ChromaDB / Embeddings", status: "synced" },
       { name: "Inference Engine", type: "Gemini 2.5 Flash / Reasoning", status: "active" },
       { name: "Telemetry Feed", type: "Stream Pipeline", status: "synced" },
     ],
-    codeSnippet: `// Semantic Capability Evaluation Pipeline
+    codeSnippet: `// Draft review notes for a mentor
 export async function scoreCandidateAptitude(repo: RepoMetrics) {
   const analysis = await gemini.models.generateContent({
     model: 'gemini-2.5-flash',
@@ -87,15 +87,15 @@ export async function scoreCandidateAptitude(repo: RepoMetrics) {
     label: "Cloud & DevOps",
     repo: "infra-orchestrator-k8s",
     branch: "production",
-    title: "Zero-Downtime Microservices Mesh",
+    title: "Coding Challenge Sandbox",
     summary:
-      "Automated infrastructure with Kubernetes manifests, ephemeral sandbox environments for applicant code challenges, and TLS mutual auth.",
+      "Infrastructure that spins up an isolated environment for each coding challenge, runs the tests, and tears it down afterwards. Kubernetes, CI pipelines and monitoring included.",
     architectureNodes: [
       { name: "Cluster Plane", type: "Kubernetes / GKE", status: "synced" },
       { name: "CI/CD Pipeline", type: "GitHub Actions Matrix", status: "active" },
       { name: "Observability", type: "Prometheus & OpenTelemetry", status: "synced" },
     ],
-    codeSnippet: `// Ephemeral Sandbox Lifecycle Provisioner
+    codeSnippet: `# One sandbox per challenge attempt
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -341,7 +341,7 @@ export default function SectionBuild() {
                   {/* Assembled Modular Components Stack */}
                   <div className="space-y-3">
                     <div className="text-xs font-bold uppercase tracking-wider text-[#778195] dark:text-neutral-400">
-                      Integrated Architecture Nodes
+                      Stack
                     </div>
                     {track.architectureNodes.map((node, i) => (
                       <div
@@ -431,8 +431,8 @@ export default function SectionBuild() {
                     </div>
                     <div className="mt-2 space-y-1 text-[0.72rem]">
                       <div className="text-emerald-400">✓ Unit tests completed with 0 errors</div>
-                      <div className="text-cyan-400">✓ Architecture constraints validated against industry profile</div>
-                      <div className="text-neutral-400">→ Skill Signature successfully committed to profile graph</div>
+                      <div className="text-cyan-400">✓ Review checklist passed</div>
+                      <div className="text-neutral-400">→ Added to your portfolio</div>
                     </div>
                   </div>
                 </div>
@@ -445,14 +445,14 @@ export default function SectionBuild() {
                     href="/student/projects"
                     className="btn btn-primary group px-5 py-2.5 text-sm font-medium"
                   >
-                    <span>Explore Capstones</span>
+                    <span>See all projects</span>
                     <ArrowRight size={16} className="transition-transform duration-150 group-hover:translate-x-0.5 text-current" aria-hidden="true" />
                   </Link>
                   <Link
                     href="/student/skills"
                     className="btn btn-glass group px-5 py-2.5 text-sm font-medium"
                   >
-                    <span>View Roadmaps</span>
+                    <span>Skill roadmaps</span>
                     <Compass size={16} className="text-slate-400 group-hover:text-slate-200 transition-colors" aria-hidden="true" />
                   </Link>
                 </div>

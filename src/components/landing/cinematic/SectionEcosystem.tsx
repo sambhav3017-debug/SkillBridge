@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ScrollSection } from "./ScrollSection";
 import { GraduationCap, Building2, Briefcase, ArrowRight, CheckCircle2 } from "lucide-react";
 import { SpinningCounter } from "@/components/ui/SpinningCounter";
+import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export type PillarId = "students" | "academia" | "industry";
 
@@ -43,7 +44,7 @@ export const PILLARS: PillarData[] = [
   {
     id: "students",
     title: "Students",
-    tagline: "Build Verified Portfolios & Launch Careers",
+    tagline: "Build a portfolio employers trust",
     href: "/student",
     primaryHex: "#007BA7",
     secondaryHex: "#19B8E6",
@@ -62,13 +63,13 @@ export const PILLARS: PillarData[] = [
       textColor: "text-white dark:text-[#080808]",
     },
     description:
-      "Gain hands-on experience by solving real-world engineering, data, and design challenges co-authored by industry leaders and university faculty.",
+      "Work on engineering, data and design problems written by companies and reviewed by your faculty, so every project counts toward your degree and your job search.",
     imageSrc: "/portals/students.jpg",
     imageAlt: "Students collaborating on technical projects",
     highlights: [
-      "Work on live industry-sponsored problem briefs",
-      "Earn verifiable skill credentials & faculty endorsements",
-      "Fast-track directly to internships & technical interviews",
+      "Work on briefs sponsored by real companies",
+      "Earn credentials and endorsements from faculty",
+      "Get invited to internships and interviews",
     ],
     stats: [
       { label: "Active Learners", value: "10,000+" },
@@ -79,7 +80,7 @@ export const PILLARS: PillarData[] = [
   {
     id: "academia",
     title: "Academia",
-    tagline: "Bridge Curricula with Applied Industry R&D",
+    tagline: "Connect coursework to industry work",
     href: "/academia",
     primaryHex: "#743BFF",
     secondaryHex: "#B57CFF",
@@ -98,13 +99,13 @@ export const PILLARS: PillarData[] = [
       textColor: "text-white dark:text-[#080808]",
     },
     description:
-      "Embed live corporate capstones, research collaborations, and real-time competency analytics directly into university degree programs and labs.",
+      "Bring company-sponsored capstones and research partnerships into your programs, and see how each cohort is progressing.",
     imageSrc: "/portals/academia.jpg",
     imageAlt: "University faculty and researchers collaborating",
     highlights: [
-      "Turnkey industry-aligned capstone & lab modules",
-      "Co-supervise applied research grants with enterprise R&D",
-      "Real-time accreditation & cohort outcome telemetry",
+      "Ready-to-run capstone and lab modules",
+      "Co-supervise research with industry teams",
+      "Cohort progress and accreditation reports",
     ],
     stats: [
       { label: "Partner Universities", value: "45+" },
@@ -115,7 +116,7 @@ export const PILLARS: PillarData[] = [
   {
     id: "industry",
     title: "Industry",
-    tagline: "Source Pre-Vetted Talent & Accelerate Innovation",
+    tagline: "Hire from work you've already seen",
     href: "/industry",
     primaryHex: "#FF2D95",
     secondaryHex: "#E0187E",
@@ -134,13 +135,13 @@ export const PILLARS: PillarData[] = [
       textColor: "text-white",
     },
     description:
-      "Sponsor custom project briefs, evaluate candidates through real engineering deliverables instead of resumes, and co-develop prototypes with top academic labs.",
+      "Sponsor project briefs, judge candidates by what they actually built, and prototype ideas with university labs.",
     imageSrc: "/portals/industry.jpg",
     imageAlt: "Industry leaders reviewing engineering outcomes",
     highlights: [
-      "Evaluate candidates on actual code & architecture execution",
-      "Launch rapid R&D prototypes with faculty-led student squads",
-      "Reduce time-to-hire by 60% with zero-noise talent pipelines",
+      "Review real code and design work, not just resumes",
+      "Run prototypes with faculty-led student teams",
+      "Shortlist candidates faster, with less guesswork",
     ],
     stats: [
       { label: "Enterprise Partners", value: "85+" },
@@ -356,6 +357,7 @@ const PillarCard = memo(function PillarCard({
 
 export function SectionEcosystem() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [selectedPillar, setSelectedPillar] = useState<PillarId | null>(null);
   const [hoveredPillar, setHoveredPillar] = useState<PillarId | null>(null);
 
@@ -399,7 +401,7 @@ export function SectionEcosystem() {
   return (
     <ScrollSection
       id="ecosystem"
-      ariaLabel="Three Words, One Unified Network"
+      ariaLabel="Three Worlds, One Network"
       className="py-18 sm:py-24 md:py-28 px-4 sm:px-6 border-b border-[#222222]/[0.06] relative overflow-hidden"
     >
       {({ inView: isVisible }) => (
@@ -469,9 +471,9 @@ export function SectionEcosystem() {
                   isVisible ? "is-in-view" : ""
                 }`}
               >
-                Three Words,{" "}
+                {t.ecosystem.title}{" "}
                 <span className="font-editorial text-transparent bg-clip-text bg-gradient-to-r from-[#005F85] via-[#0284C7] to-[#0EA5E9] dark:from-[#00A8FF] dark:via-[#00E5FF] dark:to-[#70F0FF]">
-                  One Unified Network
+                  {t.ecosystem.titleAccent}
                 </span>
               </h2>
 
@@ -480,7 +482,7 @@ export function SectionEcosystem() {
                   isVisible ? "is-in-view" : ""
                 }`}
               >
-                SkillBridge eliminates institutional silos by giving Students, Academia, and Industry a shared workspace with aligned incentives.
+                {t.ecosystem.subtitle}
               </p>
             </div>
 
@@ -522,7 +524,7 @@ export function SectionEcosystem() {
                     className={`inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full text-xs font-mono font-bold uppercase tracking-widest border transition-colors duration-500 ${activeData.badgeBg} ${activeData.badgeText}`}
                   >
                     {activeData.icon}
-                    <span>{activeData.title} Portal Experience</span>
+                    <span>{activeData.title} Portal</span>
                   </div>
 
                   <h3 className="text-2xl sm:text-3xl md:text-4xl font-bold text-[#0F172A] dark:text-[#CDCBCA] tracking-tight leading-tight">
@@ -619,7 +621,7 @@ export function SectionEcosystem() {
                                 : "#FF2D95",
                           }}
                         >
-                          Dedicated Environment
+                          Your workspace
                         </span>
                         <span className="text-sm font-bold text-[#FFFFFF]">
                           SkillBridge {activeData.title} Hub

@@ -7,14 +7,14 @@ import { createRoboticHand } from "./roboticHand";
 import { createTerrain } from "./terrain";
 
 /* -------------------------------------------------------------------------- */
-/*  SkillBridge Real-Time 3D Hero Scene Orchestrator                           */
+/*  SkillBridge Cinematic 3D Hero Scene Orchestrator                           */
 /*                                                                            */
-/*  Direct hardware-antialiased WebGLRenderer + ACESFilmicToneMapping (zero    */
-/*  daylight bloom blowout!), real CC0 HDRI IBL, solid PBR granite cliffs,     */
-/*  sculpted bionic robotic hand with glowing cyan/blue/violet accents, and    */
-/*  a real 65-bone rigged GLB human animated by THREE.AnimationMixer via       */
-/*  exact delta-retargeted Mixamo walk/idle clips across a 6-stage GSAP        */
-/*  cinematic timeline.                                                        */
+/*  Preserves the working 6-stage GSAP animation timeline while upgrading:     */
+/*   - Golden-hour cinematic 3-point lighting + tight 2048px soft sun shadows */
+/*   - Real-time foot Contact Shadow decal grounding the human across rock    */
+/*     plateaus and the brushed-titanium robotic palm bridge deck             */
+/*   - Clear diagonal chasm framing showcasing the sculpted bionic forearm    */
+/*     and its violet-to-cyan optical conduits.                               */
 /* -------------------------------------------------------------------------- */
 
 export interface HeroSceneOptions {
@@ -51,17 +51,15 @@ declare global {
 }
 
 const PATH_Z = 0.28;
-// Wrist positioned cleanly at the right chasm edge so the sculpted forearm sweeps
-// dramatically down-right into view while extended fingertips reach x = -0.94 on the left ledge
-const WRIST_FINAL = new THREE.Vector3(2.14, -0.02, PATH_Z + 0.08);
+// Wrist positioned at x = 2.02 so extended fingertips cradle the left cliff edge (x = -0.88)
+// while the sculpted curved bionic forearm & violet/cyan conduits sweep clearly into view below RIGHT_CLIFF (rimX = 2.52)
+const WRIST_FINAL = new THREE.Vector3(2.02, -0.02, PATH_Z + 0.06);
 const ARM_ANGLE = THREE.MathUtils.degToRad(-40);
 const DIAG_X = Math.cos(-ARM_ANGLE);
 const DIAG_Y = -Math.sin(-ARM_ANGLE);
 
-// Student stands cleanly near the scenic edge of the left cliff (zero overlap with Hero text/buttons!),
-// crosses the robotic hand, and arrives confidently on the right cliff (x = +3.35)
 const START_X = -1.18;
-const END_X = 3.35;
+const END_X = 3.38;
 const END_TIME = 14.2;
 
 function detectQuality(): "high" | "low" {
@@ -89,11 +87,39 @@ function makeSoftGlowSprite(inner: string, mid: string): { sprite: THREE.Sprite;
   const mat = new THREE.SpriteMaterial({
     map: tex,
     transparent: true,
-    opacity: 0.75,
+    opacity: 0.6,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
   return { sprite: new THREE.Sprite(mat), tex };
+}
+
+/** Soft radial ambient-occlusion contact shadow decal grounding the character's feet. */
+function makeContactShadowDecal(): { mesh: THREE.Mesh; tex: THREE.CanvasTexture; mat: THREE.MeshBasicMaterial } {
+  const s = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = s;
+  canvas.height = s;
+  const ctx = canvas.getContext("2d")!;
+  const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  g.addColorStop(0, "rgba(15, 23, 42, 0.46)");
+  g.addColorStop(0.45, "rgba(15, 23, 42, 0.22)");
+  g.addColorStop(1, "rgba(15, 23, 42, 0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.46), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 2;
+  return { mesh, tex, mat };
 }
 
 export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions): HeroSceneHandle {
@@ -109,7 +135,7 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.96;
+  renderer.toneMappingExposure = 0.98;
   renderer.localClippingEnabled = true;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -122,7 +148,7 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
   container.appendChild(canvas);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(new THREE.Color("#cedbf0"), 0.0011);
+  scene.fog = new THREE.FogExp2(new THREE.Color("#d5dff2"), 0.00115);
   scene.background = new THREE.Color("#b4ccf0");
 
   const camera = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 2500);
@@ -137,17 +163,19 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
   const city = createCity(quality);
   scene.add(city.group);
 
-  const terrain = createTerrain(quality, PATH_Z);
+  const terrain = createTerrain(quality, PATH_Z, () => {
+    renderer.shadowMap.needsUpdate = true;
+    requestRender();
+  });
   scene.add(terrain.group);
 
   const hand = createRoboticHand();
   hand.armGroup.rotation.order = "ZYX";
   scene.add(hand.armGroup);
 
-  // Subtle localized cyan/blue glow sprite on the exposed wrist actuator (crisp without washing out scene!)
-  const wristHalo = makeSoftGlowSprite("rgba(75, 224, 255, 0.75)", "rgba(38, 120, 255, 0.25)");
+  const wristHalo = makeSoftGlowSprite("rgba(65, 220, 255, 0.55)", "rgba(38, 120, 255, 0.18)");
   wristHalo.sprite.position.set(0.14, -0.19, 0.42);
-  wristHalo.sprite.scale.set(1.1, 1.1, 1);
+  wristHalo.sprite.scale.set(0.95, 0.95, 1);
   hand.armGroup.add(wristHalo.sprite);
 
   const character = createHumanCharacter();
@@ -155,53 +183,59 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
   character.root.rotation.y = Math.PI / 2;
   scene.add(character.root);
 
-  /* ------------------------------- lighting ------------------------------- */
-  // Balanced photographic daylight lighting so glossy white ceramic, skin & granite have rich 3D tonal range
-  const hemi = new THREE.HemisphereLight("#c4dcf8", "#5b4e45", 0.82);
+  const contactShadow = makeContactShadowDecal();
+  contactShadow.mesh.position.set(START_X, 0.016, PATH_Z);
+  scene.add(contactShadow.mesh);
+
+  /* --------------------- cinematic golden-hour lighting ------------------- */
+  const hemi = new THREE.HemisphereLight("#c6defa", "#5c4d42", 0.86);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight("#ffedd8", 1.68);
-  keyLight.position.set(8.5, 11.5, 7.5);
-  keyLight.target.position.set(0.8, 0, 0);
+  // Warm golden sunrise directional key light with tight high-texel-density shadow frustum
+  const keyLight = new THREE.DirectionalLight("#ffe8cc", 1.78);
+  keyLight.position.set(9.5, 10.5, 6.5);
+  keyLight.target.position.set(0.85, 0.2, 0);
   keyLight.castShadow = true;
   const shadowRes = quality === "high" ? 2048 : 1024;
   keyLight.shadow.mapSize.set(shadowRes, shadowRes);
   const sc = keyLight.shadow.camera;
-  sc.left = -6.5;
-  sc.right = 7.5;
-  sc.top = 5.5;
-  sc.bottom = -6.5;
-  sc.near = 1;
-  sc.far = 38;
-  keyLight.shadow.bias = -0.0004;
-  keyLight.shadow.normalBias = 0.025;
-  keyLight.shadow.radius = 2.5;
+  sc.left = -5.2;
+  sc.right = 5.8;
+  sc.top = 4.2;
+  sc.bottom = -5.0;
+  sc.near = 1.5;
+  sc.far = 34;
+  keyLight.shadow.bias = -0.00035;
+  keyLight.shadow.normalBias = 0.02;
+  keyLight.shadow.radius = 2.8;
   scene.add(keyLight, keyLight.target);
 
-  const rimLight = new THREE.DirectionalLight("#ffc59b", 0.92);
-  rimLight.position.copy(SUN_DIR).multiplyScalar(28).add(new THREE.Vector3(0, 5, 0));
+  // Warm sunrise backlight grazing rock crags, fern fronds, character shoulders & ceramic bevels
+  const rimLight = new THREE.DirectionalLight("#ffc496", 1.05);
+  rimLight.position.copy(SUN_DIR).multiplyScalar(28).add(new THREE.Vector3(0, 4.5, 0));
   scene.add(rimLight);
 
-  const fillLight = new THREE.DirectionalLight("#a8c8f5", 0.48);
-  fillLight.position.set(-9, 5, 8);
+  // Cool sky bounce fill from the left so dark granite crevices retain rich detail
+  const fillLight = new THREE.DirectionalLight("#9ec3f5", 0.52);
+  fillLight.position.set(-9, 5.5, 8.5);
   scene.add(fillLight);
 
-  const handLight = new THREE.PointLight("#38d6ff", 0, 4.5, 1.6);
-  handLight.position.set(0.75, 0.35, PATH_Z + 0.65);
+  const handLight = new THREE.PointLight("#34d4ff", 0, 4.2, 1.7);
+  handLight.position.set(0.72, 0.32, PATH_Z + 0.65);
   scene.add(handLight);
 
-  const contactLight = new THREE.PointLight("#4ce2ff", 0, 2.4, 1.8);
-  contactLight.position.set(-0.85, 0.16, PATH_Z);
+  const contactLight = new THREE.PointLight("#4ce2ff", 0, 2.2, 1.8);
+  contactLight.position.set(-0.85, 0.14, PATH_Z);
   scene.add(contactLight);
 
   const contactMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color("#68eeff"),
+    color: new THREE.Color("#66ecff"),
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const contactGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.09), contactMat);
+  const contactGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.075), contactMat);
   contactGlow.rotation.x = -Math.PI / 2;
   contactGlow.rotation.z = Math.PI / 2;
   contactGlow.position.set(-0.86, 0.015, PATH_Z);
@@ -224,6 +258,7 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
       envResources = res;
     }),
     character.ready,
+    terrain.ready,
   ])
     .then(() => {
       if (disposed) return;
@@ -288,7 +323,7 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
   };
   window.addEventListener("pointermove", onPointerMove, { passive: true });
 
-  /* ------------------- coordinated 6-stage GSAP timeline ------------------ */
+  /* ------------------- preserved 6-stage GSAP timeline -------------------- */
   const rig = {
     armSlide: 5.8,
     armLiftY: 0.0,
@@ -310,11 +345,8 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
 
   const tl = gsap.timeline({ paused: true });
 
-  // 1.0s -> 3.5s: Robotic arm rises smoothly along diagonal axis from below right chasm
   tl.to(rig, { armSlide: 0.35, armLiftY: 0.42, armRollX: 0.08, armYawY: -0.04, duration: 2.5, ease: "power2.out" }, 1.0);
-  // 2.5s -> 4.4s: Palm opens & 5 articulated fingers progressively unfold joint-by-joint
   tl.to(rig, { palmPitch: 0.08, fingerExt: 1.0, handGlow: 0.72, duration: 1.9, ease: "power2.inOut" }, 2.5);
-  // 4.0s -> 5.3s: Hand settles & locks onto left cliff stone edge with cyan contact energy
   tl.to(
     rig,
     {
@@ -333,14 +365,10 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
 
   tl.to(rig, { camIntro: 0.0, duration: 5.0, ease: "power2.out" }, 0.2);
 
-  // 5.6s -> 12.2s: Rigged 3D human walks from left cliff across robotic palm onto right cliff
   tl.to(rig, { charGait: 1.0, duration: 0.45, ease: "power2.out" }, 5.6);
   tl.to(rig, { charX: END_X, camTrack: 1.0, duration: 6.4, ease: "power1.inOut" }, 5.75);
-  // 7.6s -> 10.6s: Smooth outfit transformation sweep mid-bridge
   tl.to(rig, { sweepY: 2.05, duration: 3.0, ease: "power2.inOut" }, 7.6);
-  // 11.75s -> 12.35s: Smooth deceleration into confident standing idle on the right cliff
   tl.to(rig, { charGait: 0.0, duration: 0.55, ease: "power2.inOut" }, 11.75);
-  // 12.2s -> 13.8s: Confident 3/4 turn on right career platform with skyline behind
   tl.to(rig, { charTurn: 1.0, duration: 1.5, ease: "power2.inOut" }, 12.2);
 
   tl.set({}, {}, END_TIME);
@@ -353,7 +381,7 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
 
   const applyRigToScene = (dt: number, seeking: boolean) => {
     const lockElapsed = timelineTime - 5.25;
-    const settle = lockElapsed > 0 && lockElapsed < 1.2 ? Math.exp(-lockElapsed * 4.2) * Math.sin(lockElapsed * 11) * 0.02 : 0;
+    const settle = lockElapsed > 0 && lockElapsed < 1.2 ? Math.exp(-lockElapsed * 4.2) * Math.sin(lockElapsed * 11) * 0.018 : 0;
 
     hand.armGroup.position.set(
       WRIST_FINAL.x + rig.armSlide * DIAG_X,
@@ -367,10 +395,10 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
     hand.setExtension(rig.fingerExt);
     hand.setGlow(rig.handGlow, ambientTime);
 
-    (wristHalo.sprite.material as THREE.SpriteMaterial).opacity = 0.25 + rig.handGlow * 0.5;
-    contactMat.opacity = rig.contactOn * 0.85;
-    contactLight.intensity = rig.contactOn * 1.8;
-    handLight.intensity = 0.25 + rig.handGlow * 1.35;
+    (wristHalo.sprite.material as THREE.SpriteMaterial).opacity = 0.18 + rig.handGlow * 0.42;
+    contactMat.opacity = rig.contactOn * 0.72;
+    contactLight.intensity = rig.contactOn * 1.5;
+    handLight.intensity = 0.2 + rig.handGlow * 1.1;
 
     const speed = seeking ? (rig.charGait > 0.1 ? 0.92 : 0) : Math.abs(rig.charX - prevCharX) / Math.max(0.001, dt);
     prevCharX = rig.charX;
@@ -385,6 +413,12 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
       timelineTime,
       seeking,
     });
+
+    // Update grounding foot contact shadow (fades gently across narrow fingertip gap around x = -0.8..-0.5)
+    const onFingertipSeam = Math.exp(-Math.pow((rig.charX - -0.72) / 0.25, 2));
+    const bridgeReady = rig.charX > -0.82 && rig.charX < 2.48 ? rig.contactOn : 1.0;
+    contactShadow.mesh.position.set(rig.charX, 0.018, PATH_Z);
+    contactShadow.mat.opacity = 0.78 * (1 - onFingertipSeam * 0.35) * bridgeReady;
 
     sky.uniforms.uTime.value = ambientTime;
     terrain.update(ambientTime);
@@ -564,7 +598,9 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
         ...chasmClouds.textures,
         ...city.textures,
         ...terrain.textures,
+        ...hand.textures,
         wristHalo.tex,
+        contactShadow.tex,
       ]);
 
       scene.traverse((o) => {

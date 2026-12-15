@@ -52,10 +52,10 @@ const STAGES: StageData[] = [
     duration: "Week 1",
     phaseLabel: "Diagnostic & Gap Analysis",
     summary:
-      "Benchmark your skill graph against live industry matrices and university curricula to pinpoint high-leverage growth targets.",
+      "See how your current skills compare with what employers and your course expect, and decide what to work on first.",
     deliverables: [
-      "Personalized competency graph with live industry alignment",
-      "Tailored academic + practical project learning trajectory",
+      "A skills map compared against real job requirements",
+      "A learning plan that mixes coursework and projects",
     ],
     icon: Compass,
     targetHref: "/student/skills",
@@ -77,7 +77,7 @@ const STAGES: StageData[] = [
     duration: "Weeks 2–3",
     phaseLabel: "Hands-on Mastery",
     summary:
-      "Internalize engineering patterns in isolated cloud environments powered by automated test harnesses and instant feedback.",
+      "Practise in ready-made cloud labs with automated tests, so you get feedback in seconds instead of days.",
     deliverables: [
       "Automated unit, integration & regression test completions",
       "Verified hands-on checkpoint credentials on your record",
@@ -102,7 +102,7 @@ const STAGES: StageData[] = [
     duration: "Weeks 4–6",
     phaseLabel: "Production Engineering",
     summary:
-      "Tackle real problem statements sponsored by enterprise partners under authentic production constraints and architectural standards.",
+      "Take on a brief from a partner company, with the same constraints and standards their own team works to.",
     deliverables: [
       "Production-ready repository with complete CI/CD automation",
       "Architectural Decision Records (ADRs) & benchmark analysis",
@@ -127,7 +127,7 @@ const STAGES: StageData[] = [
     duration: "Weeks 7–8",
     phaseLabel: "Peer & Expert Alignment",
     summary:
-      "Refine your deliverables through structured code critiques, sprint retrospectives, and academic rubrics led by verified engineers.",
+      "Improve your work through code reviews with mentors and assessment by your faculty.",
     deliverables: [
       "Signed industry mentor evaluation & rubric certification",
       "Accredited faculty review with university capstone validation",
@@ -152,9 +152,9 @@ const STAGES: StageData[] = [
     duration: "Outcome",
     phaseLabel: "Outcome & Handoff",
     summary:
-      "Showcase cryptographically signed artifact portfolios directly to hiring directors, research labs, and priority recruiting pipelines.",
+      "Share a reviewed portfolio with hiring teams and research labs, and get invited to interview.",
     deliverables: [
-      "Cryptographically verified transcript & portfolio certificate",
+      "A verified portfolio and project certificate",
       "Fast-track interview invitations from enterprise partners",
     ],
     icon: Rocket,
@@ -313,7 +313,7 @@ export function SectionProgression() {
           <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#0284C7]/25 dark:border-[#00E5FF]/25 bg-[#0284C7]/8 dark:bg-[#00E5FF]/10 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#0284C7] dark:text-[#00E5FF] mb-3">
               <Sparkles className="w-3 h-3" />
-              <span>Milestone-Driven Lifecycle</span>
+              <span>How it works</span>
             </div>
 
             <h2
@@ -332,7 +332,7 @@ export function SectionProgression() {
                 isVisible ? "is-in-view" : ""
               }`}
             >
-              A five-stage horizontal trajectory that transforms foundational learning into production engineering, verified peer endorsements, and corporate placements.
+              Five stages, from figuring out where you stand to walking into an interview with work to show.
             </p>
           </div>
 
@@ -350,7 +350,7 @@ export function SectionProgression() {
                   Stage {activeStage.num} of 05 • {activeStage.title}
                 </span>
                 <span className="font-mono text-[11px] text-[#0284C7] dark:text-[#00E5FF] font-bold">
-                  {Math.round(((activeIndex + 1) / 5) * 100)}% Milestone Completed
+                  {Math.round(((activeIndex + 1) / 5) * 100)}% of the journey
                 </span>
               </div>
 
@@ -460,7 +460,7 @@ export function SectionProgression() {
                         </span>
                       </div>
                       <span className="text-[10px] font-mono text-slate-600 dark:text-[#718397] uppercase">
-                        SkillBridge Engine
+                        Example
                       </span>
                     </div>
 
@@ -512,10 +512,10 @@ export function SectionProgression() {
                     <div className="pt-3 border-t border-slate-200/80 dark:border-white/[0.08] flex items-center justify-between text-[11px] text-slate-600 dark:text-[#8E8C8B]">
                       <span className="flex items-center gap-1.5">
                         <GitBranch className="w-3.5 h-3.5" />
-                        <span>Stage {activeStage.num} Active Verification</span>
+                        <span>Stage {activeStage.num}</span>
                       </span>
                       <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                        ● Live Sync Ready
+                        ● Up to date
                       </span>
                     </div>
                   </div>

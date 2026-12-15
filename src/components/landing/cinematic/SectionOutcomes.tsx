@@ -42,7 +42,7 @@ export const CAPABILITIES: CapabilityItem[] = [
     category: "STUDENT COLLABORATION",
     title: "Project Collaboration",
     description:
-      "Cross-departmental squads assemble to tackle real problems. Computer science, design, and business students team up to ship end-to-end products.",
+      "Students from computer science, design and business form teams to build complete products together.",
     icon: Code,
     accentHex: "#007BA7",
     softTintHex: "rgba(0, 123, 167, 0.08)",
@@ -65,7 +65,7 @@ export const CAPABILITIES: CapabilityItem[] = [
     category: "FACULTY & INSTITUTIONS",
     title: "Research Connections",
     description:
-      "University research scholars publish open laboratory projects, recruit talented student investigators, and bridge academic inquiry with grant funding.",
+      "Faculty post open research projects, recruit student researchers, and connect their work to funding.",
     icon: Microscope,
     accentHex: "#743BFF",
     softTintHex: "rgba(116, 59, 255, 0.08)",
@@ -88,7 +88,7 @@ export const CAPABILITIES: CapabilityItem[] = [
     category: "ENTERPRISE & TECH HUBS",
     title: "Industry Engagement",
     description:
-      "Tech companies submit engineering challenges directly to student cohorts, sponsor capstones, and offer architecture feedback through staff engineers.",
+      "Companies post engineering challenges, sponsor capstones, and have their engineers give feedback.",
     icon: Briefcase,
     accentHex: "#FF2D95",
     softTintHex: "rgba(255, 45, 149, 0.08)",
@@ -111,7 +111,7 @@ export const CAPABILITIES: CapabilityItem[] = [
     category: "DIRECT RECRUITMENT",
     title: "Career Opportunities",
     description:
-      "Talent discovery driven by demonstrated skill profiles. Recruiters search candidates by specific verified capabilities rather than static resumes.",
+      "Recruiters search for candidates by the skills they've shown in projects, not by keywords on a resume.",
     icon: GraduationCap,
     accentHex: "#0284C7",
     softTintHex: "#EEF7FC",
@@ -134,7 +134,7 @@ export const CAPABILITIES: CapabilityItem[] = [
     category: "UNIVERSITY GOVERNANCE",
     title: "Academic Partnerships",
     description:
-      "Universities leverage comprehensive placement analytics, student progression metrics, and industry feedback loops for NIRF and ABET compliance.",
+      "Universities track placements, student progress and employer feedback, with reports ready for NIRF and ABET.",
     icon: Building2,
     accentHex: "#5A32A3",
     softTintHex: "#F4F0FA",
@@ -238,7 +238,7 @@ const PARTNER_ORGS: PartnerOrg[] = [
     fullName: "Amazon Web Services Inc.",
     category: "Cloud & Platforms",
     domainId: "cloud",
-    role: "Hyperscale Cloud & Ephemeral Sandboxes",
+    role: "Cloud Infrastructure",
     logoSrc: "/logos/aws.svg",
     width: 66,
     height: 40,
@@ -304,7 +304,7 @@ const DOMAIN_SECTIONS: DomainSection[] = [
   {
     id: "academia",
     title: "Universities & Academia",
-    subtitle: "Accredited higher education, research laboratories & faculty mentorship",
+    subtitle: "Universities, research labs and faculty mentors",
     icon: GraduationCap,
     accent: "purple",
     badge: "Academic Partner",
@@ -312,7 +312,7 @@ const DOMAIN_SECTIONS: DomainSection[] = [
   {
     id: "tech",
     title: "Technology & Software",
-    subtitle: "Industry-standard developer stacks, runtime platforms & software tooling",
+    subtitle: "Developer tools and platforms used across projects",
     icon: Code,
     accent: "blue",
     badge: "Software Engineering",
@@ -320,7 +320,7 @@ const DOMAIN_SECTIONS: DomainSection[] = [
   {
     id: "ai",
     title: "Artificial Intelligence & Data",
-    subtitle: "Frontier machine intelligence, foundation models & semantic reasoning",
+    subtitle: "AI models and tools students build with",
     icon: Sparkles,
     accent: "pink",
     badge: "AI & Models",
@@ -328,7 +328,7 @@ const DOMAIN_SECTIONS: DomainSection[] = [
   {
     id: "cloud",
     title: "Cloud & Platforms",
-    subtitle: "Hyperscale distributed infrastructure & cloud container networks",
+    subtitle: "Cloud platforms behind our labs and sandboxes",
     icon: Building2,
     accent: "blue",
     badge: "Cloud Networks",
@@ -336,7 +336,7 @@ const DOMAIN_SECTIONS: DomainSection[] = [
   {
     id: "enterprise",
     title: "Global Enterprises",
-    subtitle: "Multinational engineering conglomerates & enterprise talent pipelines",
+    subtitle: "Large employers hiring through the platform",
     icon: Briefcase,
     accent: "blue",
     badge: "Enterprise Networks",
@@ -847,7 +847,7 @@ export function SectionOutcomes() {
                   <div
                     className="text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-[#CDCBCA] transition-colors duration-300"
                   >
-                    Capability Specifications
+                    What's included
                   </div>
                   <div className="mt-4 space-y-3">
                     {activeCap.highlights.map((h) => (
@@ -883,7 +883,7 @@ export function SectionOutcomes() {
                     Trusted by Global Innovators and Universities
                   </h4>
                   <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-[#CDCBCA] max-w-2xl">
-                    Bridging learners, research labs, and recruiting teams across world-class technology enterprises and accredited higher education institutions.
+                    The universities and companies whose tools, projects and hiring teams are part of SkillBridge.
                   </p>
                 </div>
               </div>
@@ -1036,7 +1036,7 @@ export function SectionOutcomes() {
               <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-[#222222]/10 dark:border-white/[0.08] pt-6 text-xs text-slate-600 dark:text-[#CDCBCA] sm:flex-row">
                 <div className="flex items-center gap-2 text-center sm:text-left">
                   <Sparkles className="h-4 w-4 text-[#007BA7] dark:text-[#19B8E6] shrink-0" aria-hidden="true" />
-                  <span>Verified talent pathways connecting university cohorts with hiring pipelines</span>
+                  <span>Connecting university cohorts with hiring teams</span>
                 </div>
                 <div className="flex items-center gap-4 text-[11px] font-medium text-[#0F172A] dark:text-[#CDCBCA]">
                   <span className="inline-flex items-center gap-1.5">

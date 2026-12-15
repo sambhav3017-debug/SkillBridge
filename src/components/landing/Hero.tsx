@@ -51,7 +51,7 @@ export default function Hero() {
     <section
       id="home"
       aria-labelledby="hero-title"
-      className="relative w-full overflow-hidden min-h-screen min-h-[100dvh] flex flex-col justify-start pt-[12vh] sm:pt-[14vh] lg:pt-[15vh] pb-16 sm:pb-20 select-none"
+      className="relative w-full overflow-hidden min-h-screen min-h-[100dvh] flex flex-col justify-start pt-[10.5vh] sm:pt-[12vh] lg:pt-[12.5vh] pb-16 sm:pb-20 select-none"
     >
       {/* Real-Time Animated 3D Robotic Hand Bridge & Rigged Human Journey */}
       <HeroStage />
@@ -88,14 +88,22 @@ export default function Hero() {
             </span>
           </h1>
 
+          {/* Supporting subheadline */}
+          <p
+            id="hero-description"
+            className="rise d3 mt-3 sm:mt-4 max-w-[22rem] sm:max-w-[27rem] text-[0.92rem] sm:text-[1.02rem] leading-[1.55] font-medium text-[#334155]"
+          >
+            {t.hero.description}
+          </p>
+
           {/* Side-by-Side Pill CTA Buttons: Get Started & Explore Platform */}
-          <div className="rise d3 mt-6 sm:mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
+          <div className="rise d3 mt-5 sm:mt-6 flex flex-wrap items-center gap-3 sm:gap-4">
             <Link
               id="hero-btn-primary"
               href="/student/signup"
               className="group inline-flex h-11 sm:h-12 items-center justify-center gap-2.5 rounded-full px-6 sm:px-7 text-sm sm:text-[0.95rem] font-semibold bg-gradient-to-r from-[#0284C7] via-[#6366F1] to-[#EC4899] text-white shadow-[0_10px_26px_-6px_rgba(99,102,241,0.5)] hover:brightness-105 active:scale-[0.985] transition-all duration-200 whitespace-nowrap"
             >
-              <span>Get Started</span>
+              <span>{t.hero.getStarted}</span>
               <ArrowRight
                 size={16}
                 className="transition-transform duration-150 group-hover:translate-x-0.5"
@@ -120,11 +128,11 @@ export default function Hero() {
         </div>
       </div>
 
-      {/* Subtle compact bottom lip transition (keeps cliffs, chasm clouds & robotic arm crisp) */}
+      {/* Clean full-bleed 3D viewport bottom (no dark mud bar over the sunlit chasm) */}
       <div
         id="hero-bottom-transition"
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 sm:h-14 z-[5] bg-gradient-to-b from-transparent to-[#F8FAFC]/85 dark:to-[#05070B]/85"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-3 z-[5] bg-gradient-to-b from-transparent to-black/[0.04]"
       />
     </section>
   );

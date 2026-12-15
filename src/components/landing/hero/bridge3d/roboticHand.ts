@@ -1,16 +1,21 @@
 import * as THREE from "three";
-import { clamp01, easeInOutCubic } from "./noise";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { clamp01, easeInOutCubic, rng } from "./noise";
 
 /* -------------------------------------------------------------------------- */
-/*  Feature-Film Sculpted Bionic Robotic Hand & Contoured Curved Forearm       */
+/*  Precision-Engineered 3D Bionic Robotic Hand Bridge & Sculpted Forearm      */
 /*                                                                            */
-/*  Coordinate Frame:                                                          */
-/*   armGroup  : Origin at the exposed circular wrist gimbal.                  */
-/*               Sculpted forearm sweeps along +X (rotated -41° around Z so    */
-/*               it emerges diagonally from the chasm beneath the right cliff).*/
-/*   palmGroup : Child of armGroup at wrist origin.                            */
-/*               Palm & 5 articulated fingers extend along -X so the palm      */
-/*               top deck lies flush at y = 0.0 and spans the ~3.2m chasm!     */
+/*  Upgrades over flat procedural shading:                                     */
+/*   - Procedural 512×512 PBR Brushed-Titanium & Machined Panel-Seam Normal    */
+/*     + Roughness maps giving realistic anisotropic metallic & satin ceramic  */
+/*     micro-detail under sunrise HDRI lighting                                */
+/*   - Physical 3D emissive optical lenses (MeshStandardMaterial with dark     */
+/*     glass substrate + specular rim + controlled emissive) housed inside     */
+/*     chamfered metallic bezels — replacing flat unlit cartoon circles        */
+/*   - Interlocking architectural bridge-deck tread plates & safety kerbs      */
+/*     along the walkable palm top (y = 0)                                     */
+/*   - Sculpted dual-shell curved forearm with prominent violet-to-cyan        */
+/*     recessed optical energy conduit emerging diagonally from the chasm.     */
 /* -------------------------------------------------------------------------- */
 
 export interface RoboticHandDebug {
@@ -27,12 +32,13 @@ export interface RoboticHand {
   setExtension: (e: number) => void;
   setGlow: (g: number, time: number) => void;
   getDebugState: () => RoboticHandDebug;
+  textures: THREE.Texture[];
   reach: number;
 }
 
-const CYAN = new THREE.Color("#3ae8ff");
-const BLUE = new THREE.Color("#2575ff");
-const VIOLET = new THREE.Color("#c06eff");
+const CYAN = new THREE.Color("#1ad9f5");
+const BLUE = new THREE.Color("#2b7aff");
+const VIOLET = new THREE.Color("#b45cff");
 
 interface FingerJoint {
   group: THREE.Group;
@@ -42,12 +48,69 @@ interface FingerJoint {
   segIdx: number;
 }
 
-/** Smooth ergonomic trapezoidal palm contour (extruded along Y, beveled cleanly). */
+/** Generates high-detail 512×512 machined panel-seam normal + brushed micro-roughness PBR maps. */
+function makeMachinedSurfaceMaps() {
+  const s = 512;
+  const r = rng(1337);
+
+  // Normal map: subtle brushed anisotropic grain + precision machined panel seams
+  const norC = document.createElement("canvas");
+  norC.width = s;
+  norC.height = s;
+  const nCtx = norC.getContext("2d")!;
+  nCtx.fillStyle = "rgb(128,128,255)";
+  nCtx.fillRect(0, 0, s, s);
+
+  // Fine brushed-titanium directional micro-grain
+  for (let y = 0; y < s; y += 2) {
+    const shift = Math.floor((r() - 0.5) * 14);
+    nCtx.fillStyle = `rgb(${128 + shift},${128 + Math.floor(shift * 0.5)},255)`;
+    nCtx.fillRect(0, y, s, 1);
+  }
+  // Precision chamfered panel seam grooves
+  for (const py of [128, 256, 384]) {
+    nCtx.fillStyle = "rgb(128,92,245)";
+    nCtx.fillRect(0, py - 1, s, 2);
+    nCtx.fillStyle = "rgb(128,164,245)";
+    nCtx.fillRect(0, py + 1, s, 2);
+  }
+  for (const px of [170, 340]) {
+    nCtx.fillStyle = "rgb(96,128,245)";
+    nCtx.fillRect(px - 1, 0, 2, s);
+    nCtx.fillStyle = "rgb(160,128,245)";
+    nCtx.fillRect(px + 1, 0, 2, s);
+  }
+
+  // Roughness map: subtle satin variation across panels
+  const roughC = document.createElement("canvas");
+  roughC.width = s;
+  roughC.height = s;
+  const rCtx = roughC.getContext("2d")!;
+  rCtx.fillStyle = "rgb(190,190,190)";
+  rCtx.fillRect(0, 0, s, s);
+  for (let y = 0; y < s; y += 3) {
+    const v = 172 + Math.floor(r() * 38);
+    rCtx.fillStyle = `rgb(${v},${v},${v})`;
+    rCtx.fillRect(0, y, s, 2);
+  }
+  rCtx.fillStyle = "rgb(235,235,235)";
+  for (const py of [128, 256, 384]) rCtx.fillRect(0, py - 1, s, 3);
+
+  const normalMap = new THREE.CanvasTexture(norC);
+  normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(2, 2);
+
+  const roughnessMap = new THREE.CanvasTexture(roughC);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(2, 2);
+
+  return { normalMap, roughnessMap };
+}
+
 function makeErgonomicPalmGeometry(length: number, wristW: number, knuckleW: number, thickness: number) {
   const shape = new THREE.Shape();
   const hw0 = wristW * 0.5;
   const hw1 = knuckleW * 0.5;
-  // Shape in XY (X = length along -X, Y = width along Z after rotateX(-PI/2))
   shape.moveTo(0, -hw0 * 0.85);
   shape.quadraticCurveTo(-length * 0.06, -hw0, -length * 0.25, -hw0 * 1.04);
   shape.bezierCurveTo(-length * 0.55, -hw1 * 0.96, -length * 0.82, -hw1 * 1.03, -length, -hw1 * 0.90);
@@ -59,22 +122,20 @@ function makeErgonomicPalmGeometry(length: number, wristW: number, knuckleW: num
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: thickness,
     bevelEnabled: true,
-    bevelThickness: 0.065,
-    bevelSize: 0.055,
-    bevelSegments: 5,
-    curveSegments: 24,
+    bevelThickness: 0.068,
+    bevelSize: 0.056,
+    bevelSegments: 6,
+    curveSegments: 28,
   });
-  // Extrude depth goes +Z -> rotateX(PI/2) puts thickness downward (-Y) so top sits cleanly near y = 0
   geo.rotateX(Math.PI / 2);
-  geo.translate(0, -0.065, 0);
+  geo.translate(0, -0.068, 0);
   geo.computeVertexNormals();
   return geo;
 }
 
-/** Tapered smooth organic bionic phalanx shell (contoured lathe profile, NOT a flat box). */
 function makePhalanxShell(len: number, rBase: number, rTip: number, isDistal: boolean) {
   const pts: THREE.Vector2[] = [];
-  const steps = 16;
+  const steps = 18;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const y = t * len;
@@ -91,15 +152,13 @@ function makePhalanxShell(len: number, rBase: number, rTip: number, isDistal: bo
     }
     pts.push(new THREE.Vector2(Math.max(0.002, r), y));
   }
-  const geo = new THREE.LatheGeometry(pts, 24);
-  // Orient along -X and flatten slightly vertically for anatomical finger silhouette
+  const geo = new THREE.LatheGeometry(pts, 28);
   geo.rotateZ(Math.PI / 2);
-  geo.scale(1, 0.78, 0.94);
+  geo.scale(1, 0.78, 0.95);
   geo.computeVertexNormals();
   return geo;
 }
 
-/** Sculpted contoured oval-section bionic forearm shell (replaces plain cylinder pipe). */
 function makeSculptedForearmShell(length: number, startAngle = 0, arcAngle = Math.PI * 2) {
   const pts: THREE.Vector2[] = [];
   const profile: [number, number][] = [
@@ -115,51 +174,85 @@ function makeSculptedForearmShell(length: number, startAngle = 0, arcAngle = Mat
   for (const [f, r] of profile) {
     pts.push(new THREE.Vector2(r, f * length));
   }
-  const geo = new THREE.LatheGeometry(pts, 48, startAngle, arcAngle);
-  // Orient axis from +Y to +X
+  const geo = new THREE.LatheGeometry(pts, 52, startAngle, arcAngle);
   geo.rotateZ(-Math.PI / 2);
-  // Sculpt slightly taller/sleeker in Z vs Y like a real armored bionic forearm
-  geo.scale(1, 0.88, 1.04);
+  geo.scale(1, 0.88, 1.05);
   geo.computeVertexNormals();
   return geo;
 }
 
 export function createRoboticHand(): RoboticHand {
+  const { normalMap, roughnessMap } = makeMachinedSurfaceMaps();
+
+  // Satin pearl-titanium ceramic armor (realistic industrial tone — never flat pure white!)
   const ceramicWhite = new THREE.MeshPhysicalMaterial({
-    color: "#e6ebf3",
-    roughness: 0.24,
-    metalness: 0.06,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.14,
-    envMapIntensity: 1.0,
-  });
-
-  const ceramicInner = new THREE.MeshPhysicalMaterial({
-    color: "#c9d2e0",
-    roughness: 0.34,
+    color: "#dce3ef",
+    normalMap,
+    normalScale: new THREE.Vector2(0.28, 0.28),
+    roughnessMap,
+    roughness: 0.26,
     metalness: 0.14,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.2,
-    envMapIntensity: 0.9,
-  });
-
-  const titaniumDark = new THREE.MeshStandardMaterial({
-    color: "#1a2130",
-    metalness: 0.86,
-    roughness: 0.28,
+    clearcoat: 0.78,
+    clearcoatRoughness: 0.14,
     envMapIntensity: 1.05,
   });
 
-  const brushedAlloy = new THREE.MeshStandardMaterial({
-    color: "#8e9bb2",
-    metalness: 0.92,
-    roughness: 0.24,
+  // Recessed machined titanium-silver bridge deck plating
+  const deckAlloy = new THREE.MeshPhysicalMaterial({
+    color: "#bcc7d8",
+    normalMap,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    roughnessMap,
+    roughness: 0.34,
+    metalness: 0.42,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 0.95,
+  });
+
+  // Gunmetal anodized titanium structural frame (rich dark slate metallic — never flat pitch-black!)
+  const titaniumDark = new THREE.MeshStandardMaterial({
+    color: "#273142",
+    normalMap,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    roughnessMap,
+    metalness: 0.84,
+    roughness: 0.32,
     envMapIntensity: 1.1,
   });
 
-  const glowCyan = new THREE.MeshBasicMaterial({ color: CYAN.clone() });
-  const glowBlue = new THREE.MeshBasicMaterial({ color: BLUE.clone() });
-  const glowViolet = new THREE.MeshBasicMaterial({ color: VIOLET.clone() });
+  // Brushed stainless/chrome mechanical axles, bezels & ribs
+  const brushedAlloy = new THREE.MeshStandardMaterial({
+    color: "#98a6bc",
+    normalMap,
+    normalScale: new THREE.Vector2(0.3, 0.3),
+    metalness: 0.92,
+    roughness: 0.24,
+    envMapIntensity: 1.2,
+  });
+
+  // Physical 3D emissive optical lenses (have specular highlight + controlled emissive, never flat MS-Paint circles!)
+  const glowCyan = new THREE.MeshStandardMaterial({
+    color: "#0e3344",
+    emissive: CYAN.clone(),
+    emissiveIntensity: 1.25,
+    roughness: 0.18,
+    metalness: 0.2,
+  });
+  const glowBlue = new THREE.MeshStandardMaterial({
+    color: "#0c2248",
+    emissive: BLUE.clone(),
+    emissiveIntensity: 1.2,
+    roughness: 0.18,
+    metalness: 0.2,
+  });
+  const glowViolet = new THREE.MeshStandardMaterial({
+    color: "#2a1248",
+    emissive: VIOLET.clone(),
+    emissiveIntensity: 1.35,
+    roughness: 0.18,
+    metalness: 0.2,
+  });
 
   const shadowed = <T extends THREE.Mesh>(m: T): T => {
     m.castShadow = true;
@@ -174,89 +267,96 @@ export function createRoboticHand(): RoboticHand {
   armGroup.add(palmGroup);
 
   /* ======================================================================== */
-  /*  1. SCULPTED ERGONOMIC PALM CHASSIS                                       */
+  /*  1. SCULPTED ERGONOMIC PALM CHASSIS & ARCHITECTURAL BRIDGE TREAD DECK    */
   /* ======================================================================== */
-  // Main glossy pearl-white contoured ceramic palm shell (top flush at y = 0.0)
-  const palmGeo = makeErgonomicPalmGeometry(1.44, 0.72, 1.06, 0.24);
-  const palmShell = shadowed(new THREE.Mesh(palmGeo, ceramicWhite));
+  const palmShell = shadowed(new THREE.Mesh(makeErgonomicPalmGeometry(1.44, 0.72, 1.06, 0.24), ceramicWhite));
   palmShell.position.set(-0.18, 0.0, 0);
   palmGroup.add(palmShell);
 
-  // Recessed darker titanium structural under-chassis giving real industrial depth
-  const underChassis = shadowed(
-    new THREE.Mesh(makeErgonomicPalmGeometry(1.26, 0.60, 0.88, 0.12), titaniumDark),
-  );
+  const underChassis = shadowed(new THREE.Mesh(makeErgonomicPalmGeometry(1.26, 0.60, 0.88, 0.13), titaniumDark));
   underChassis.position.set(-0.26, -0.24, 0);
   palmGroup.add(underChassis);
 
-  // Contoured dorsal/palmar walking deck inset plates + subtle cyan walkway light grooves
-  const deckGeo = makeErgonomicPalmGeometry(1.18, 0.52, 0.82, 0.025);
-  const deckPlate = shadowed(new THREE.Mesh(deckGeo, ceramicInner));
-  deckPlate.position.set(-0.30, 0.012, 0);
-  palmGroup.add(deckPlate);
+  // Interlocking precision bridge-deck tread plates along the walkable palm surface (y = 0)
+  const treadXs = [-0.42, -0.68, -0.94, -1.20, -1.44];
+  treadXs.forEach((tx, idx) => {
+    const wZ = THREE.MathUtils.lerp(0.56, 0.78, idx / (treadXs.length - 1));
+    const tread = shadowed(new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.026, wZ, 3, 0.008), deckAlloy));
+    tread.position.set(tx, 0.002, 0);
+    palmGroup.add(tread);
+  });
 
-  // Glowing cyan optical seam rails along the palm walkway surface
-  for (const [zOff, len, mat] of [
-    [0.0, 1.08, glowCyan],
-    [0.24, 0.92, glowBlue],
-    [-0.24, 0.92, glowBlue],
-  ] as [number, number, THREE.Material][]) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(len, 0.008, 0.016), mat);
-    strip.position.set(-0.88, 0.015, zOff);
-    palmGroup.add(strip);
+  // Chamfered brushed-alloy walkway safety kerbs & recessed cyan optical guide strips
+  for (const side of [1, -1]) {
+    const kerb = shadowed(new THREE.Mesh(new RoundedBoxGeometry(1.16, 0.032, 0.045, 3, 0.01), brushedAlloy));
+    kerb.position.set(-0.92, 0.006, side * 0.39);
+    kerb.rotation.y = side * -0.08;
+    palmGroup.add(kerb);
+
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.008, 0.012), side > 0 ? glowCyan : glowBlue);
+    seam.position.set(-0.92, 0.016, side * 0.35);
+    seam.rotation.y = side * -0.08;
+    palmGroup.add(seam);
   }
 
-  // Camera-facing (+Z) sculpted palm side servo medallion & chrome armor trim
-  const sideHub = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.07, 28), titaniumDark));
+  const centerGuide = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.006, 0.012), glowCyan);
+  centerGuide.position.set(-0.92, 0.016, 0);
+  palmGroup.add(centerGuide);
+
+  // Camera-facing (+Z) machined palm servo hub with metallic bezel & recessed optical ring
+  const sideHub = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.185, 0.075, 32), titaniumDark));
   sideHub.rotation.x = Math.PI / 2;
   sideHub.position.set(-0.78, -0.17, 0.50);
   palmGroup.add(sideHub);
-  const sideHubRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.018, 12, 36), glowCyan);
-  sideHubRing.position.set(-0.78, -0.17, 0.54);
+
+  const sideBezel = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.138, 0.016, 12, 36), brushedAlloy));
+  sideBezel.position.set(-0.78, -0.17, 0.535);
+  palmGroup.add(sideBezel);
+
+  const sideHubRing = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.014, 12, 36), glowCyan);
+  sideHubRing.position.set(-0.78, -0.17, 0.538);
   palmGroup.add(sideHubRing);
-  const sideHubCap = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 20), brushedAlloy));
+
+  const sideHubCap = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.082, 24), brushedAlloy));
   sideHubCap.rotation.x = Math.PI / 2;
-  sideHubCap.position.set(-0.78, -0.17, 0.51);
+  sideHubCap.position.set(-0.78, -0.17, 0.512);
   palmGroup.add(sideHubCap);
 
-  // Micro-hydraulic piston rods flanking the palm underside
+  // Dual hydraulic damper cylinders & linkages beneath the palm bridge
   for (const side of [-1, 1]) {
-    const rod = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.05, 14), brushedAlloy));
+    const rod = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.06, 16), brushedAlloy));
     rod.rotation.z = Math.PI / 2;
-    rod.position.set(-0.82, -0.27, side * 0.34);
+    rod.position.set(-0.82, -0.28, side * 0.34);
     palmGroup.add(rod);
-    const sleeve = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.45, 14), titaniumDark));
+    const sleeve = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.48, 16), titaniumDark));
     sleeve.rotation.z = Math.PI / 2;
-    sleeve.position.set(-0.55, -0.27, side * 0.34);
+    sleeve.position.set(-0.55, -0.28, side * 0.34);
     palmGroup.add(sleeve);
   }
 
-  // Wrist ceramic cuff collar (bridges wrist gimbal cleanly to the palm deck)
   const wristCuff = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.30, 36), ceramicWhite));
   wristCuff.rotation.z = Math.PI / 2;
   wristCuff.scale.set(1, 1, 1.06);
   wristCuff.position.set(-0.14, -0.19, 0);
   palmGroup.add(wristCuff);
 
-  // Knuckle manifold axle bar housing all 4 MCP joints
   const knuckleAxle = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 1.02, 28), brushedAlloy));
   knuckleAxle.rotation.x = Math.PI / 2;
   knuckleAxle.position.set(-1.60, -0.13, 0);
   palmGroup.add(knuckleAxle);
 
   /* ======================================================================== */
-  /*  2. FIVE ARTICULATED BIONIC FINGERS (CONToured SHELLS + BLUE SERVO RINGS) */
+  /*  2. FIVE ARTICULATED BIONIC FINGERS WITH BEZELED SERVO BEARINGS          */
   /* ======================================================================== */
   const joints: FingerJoint[] = [];
   const curls = [0.85, 1.15, 0.92];
-  // Slight gentle natural curve even when extended so fingertips cradle the left cliff edge
-  const restArches = [-0.04, 0.06, 0.08];
+  const restArches = [-0.04, 0.05, 0.07];
 
   const fingerDefs = [
-    { z: 0.39, xOff: -0.02, lens: [0.62, 0.45, 0.34], r: 0.112, splay: 0.08 }, // Index (closest to camera)
-    { z: 0.13, xOff: -0.05, lens: [0.66, 0.48, 0.36], r: 0.118, splay: 0.02 }, // Middle (longest)
-    { z: -0.14, xOff: -0.03, lens: [0.63, 0.45, 0.34], r: 0.112, splay: -0.03 }, // Ring
-    { z: -0.40, xOff: 0.05, lens: [0.50, 0.36, 0.28], r: 0.098, splay: -0.09 }, // Pinky
+    { z: 0.39, xOff: -0.02, lens: [0.58, 0.42, 0.32], r: 0.112, splay: 0.07 },
+    { z: 0.13, xOff: -0.05, lens: [0.62, 0.45, 0.34], r: 0.118, splay: 0.02 },
+    { z: -0.14, xOff: -0.03, lens: [0.59, 0.42, 0.32], r: 0.112, splay: -0.03 },
+    { z: -0.40, xOff: 0.05, lens: [0.47, 0.34, 0.26], r: 0.098, splay: -0.08 },
   ];
 
   const buildFingerChain = (
@@ -278,52 +378,60 @@ export function createRoboticHand(): RoboticHand {
       const r1 = baseR * Math.pow(0.84, segIdx + 1);
       const isDistal = segIdx === lens.length - 1;
 
-      // Exposed dark-titanium circular servo hinge drum
+      // Machined gunmetal servo hinge drum + brushed alloy axle cap
       const drum = shadowed(
-        new THREE.Mesh(
-          new THREE.CylinderGeometry(r0 * 0.78, r0 * 0.78, r0 * 1.95, 22),
-          segIdx === 0 ? titaniumDark : brushedAlloy,
-        ),
+        new THREE.Mesh(new THREE.CylinderGeometry(r0 * 0.78, r0 * 0.78, r0 * 1.92, 24), titaniumDark),
       );
       drum.rotation.x = Math.PI / 2;
       drum.position.set(0, -0.11, 0);
       jointGrp.add(drum);
 
-      // Glowing electric-blue circular LED bearing ring on both sides (clearly visible to camera!)
       for (const side of [1, -1]) {
+        // Metallic outer bezel framing the recessed optical bearing ring
+        const bezel = shadowed(new THREE.Mesh(new THREE.TorusGeometry(r0 * 0.60, 0.011, 8, 24), brushedAlloy));
+        bezel.position.set(0, -0.11, side * (r0 * 0.96));
+        jointGrp.add(bezel);
+
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(r0 * 0.56, 0.014, 10, 28),
+          new THREE.TorusGeometry(r0 * 0.46, 0.011, 8, 24),
           segIdx === 0 ? glowCyan : glowBlue,
         );
-        ring.position.set(0, -0.11, side * (r0 * 0.99));
+        ring.position.set(0, -0.11, side * (r0 * 0.97));
         jointGrp.add(ring);
+
+        const pin = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(r0 * 0.28, r0 * 0.28, 0.02, 16), brushedAlloy));
+        pin.rotation.x = Math.PI / 2;
+        pin.position.set(0, -0.11, side * (r0 * 0.97));
+        jointGrp.add(pin);
       }
 
-      // Contoured tapered glossy white ceramic phalanx armor shell
+      // Contoured satin pearl-ceramic phalanx shell + dorsal tread strip on proximal segments
       const shell = shadowed(new THREE.Mesh(makePhalanxShell(len * 0.94, r0, r1, isDistal), ceramicWhite));
       shell.position.set(-0.02, -0.105, 0);
       jointGrp.add(shell);
 
-      // Dark titanium palmar grip pad + recessed seam channel on underside
+      if (!isDistal && fingerIdx < 4) {
+        const fingerTread = shadowed(
+          new THREE.Mesh(new RoundedBoxGeometry(len * 0.62, 0.018, r0 * 1.15, 2, 0.005), deckAlloy),
+        );
+        fingerTread.position.set(-len * 0.48, -0.022, 0);
+        jointGrp.add(fingerTread);
+      }
+
       const grip = shadowed(
-        new THREE.Mesh(
-          new THREE.CapsuleGeometry(r1 * 0.56, Math.max(0.04, len * 0.52), 6, 14),
-          titaniumDark,
-        ),
+        new THREE.Mesh(new THREE.CapsuleGeometry(r1 * 0.54, Math.max(0.04, len * 0.52), 6, 14), titaniumDark),
       );
       grip.rotation.z = Math.PI / 2;
       grip.position.set(-len * 0.5, -0.158, 0);
       jointGrp.add(grip);
 
-      // Fine glowing cyan sensor groove along the camera-facing side of each phalanx
-      const groove = new THREE.Mesh(new THREE.BoxGeometry(len * 0.52, 0.012, 0.008), glowCyan);
+      const groove = new THREE.Mesh(new THREE.BoxGeometry(len * 0.48, 0.009, 0.006), glowCyan);
       groove.position.set(-len * 0.5, -0.095, r0 * 0.88);
       jointGrp.add(groove);
 
-      // Luminous fingertip contact pad
       if (isDistal) {
-        const tipGlow = new THREE.Mesh(new THREE.SphereGeometry(r1 * 0.45, 14, 12), glowCyan);
-        tipGlow.scale.set(0.6, 0.55, 0.85);
+        const tipGlow = new THREE.Mesh(new THREE.SphereGeometry(r1 * 0.38, 14, 12), glowCyan);
+        tipGlow.scale.set(0.6, 0.5, 0.8);
         tipGlow.position.set(-len + 0.02, -0.105, 0);
         jointGrp.add(tipGlow);
       }
@@ -348,95 +456,93 @@ export function createRoboticHand(): RoboticHand {
     buildFingerChain(root, f.lens, f.r, idx, 1.0, 1.0);
   });
 
-  // Opposable Bionic Thumb mounted on the camera-facing side of the palm (signature silhouette!)
+  // Opposable Bionic Thumb
   const thumbBase = new THREE.Group();
   thumbBase.name = "thumb-root";
   thumbBase.position.set(-0.62, -0.04, 0.46);
   palmGroup.add(thumbBase);
 
-  const thumbSocket = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.145, 22, 18), titaniumDark));
+  const thumbSocket = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.145, 24, 18), titaniumDark));
   thumbSocket.position.set(0, -0.09, 0.02);
   thumbBase.add(thumbSocket);
-  const thumbSocketGlow = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.015, 10, 28), glowBlue);
+  const thumbSocketGlow = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.012, 10, 28), glowBlue);
   thumbSocketGlow.position.set(0, -0.09, 0.14);
   thumbBase.add(thumbSocketGlow);
 
-  const thumbMeta = shadowed(new THREE.Mesh(makePhalanxShell(0.46, 0.135, 0.115, false), ceramicWhite));
+  const thumbMeta = shadowed(new THREE.Mesh(makePhalanxShell(0.45, 0.132, 0.112, false), ceramicWhite));
   thumbMeta.position.set(-0.02, -0.09, 0.04);
   thumbBase.add(thumbMeta);
 
   const thumbChain = new THREE.Group();
-  thumbChain.position.set(-0.46, 0.0, 0.04);
+  thumbChain.position.set(-0.45, 0.0, 0.04);
   thumbBase.add(thumbChain);
-  buildFingerChain(thumbChain, [0.46, 0.36], 0.112, 4, 0.72, 1.4);
+  buildFingerChain(thumbChain, [0.44, 0.34], 0.11, 4, 0.72, 1.4);
 
   /* ======================================================================== */
-  /*  3. EXPOSED CIRCULAR MECHANICAL WRIST GIMBAL & GLOWING ACTUATOR RING      */
+  /*  3. EXPOSED CIRCULAR MECHANICAL WRIST GIMBAL & BEZELED ACTUATOR RINGS    */
   /* ======================================================================== */
   const wristCore = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.28, 32, 24), titaniumDark));
   wristCore.position.set(0.14, -0.19, 0);
   armGroup.add(wristCore);
 
-  // Iconic glowing electric-blue circular wrist actuator gimbal (visible in reference!)
-  const wristActuatorRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.026, 14, 48), glowBlue);
+  const wristActuatorRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.022, 14, 48), glowBlue);
   wristActuatorRing1.rotation.y = Math.PI / 2;
   wristActuatorRing1.position.set(0.06, -0.19, 0);
   armGroup.add(wristActuatorRing1);
 
-  const wristActuatorRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.018, 12, 48), glowCyan);
+  const wristActuatorRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.325, 0.016, 12, 48), glowCyan);
   wristActuatorRing2.rotation.y = Math.PI / 2;
   wristActuatorRing2.position.set(0.24, -0.19, 0);
   armGroup.add(wristActuatorRing2);
 
-  // Dual machined side wrist yoke brackets
   for (const side of [1, -1]) {
-    const yoke = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.09, 24), titaniumDark));
+    const yoke = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.09, 28), titaniumDark));
     yoke.rotation.x = Math.PI / 2;
     yoke.position.set(0.14, -0.19, side * 0.31);
     armGroup.add(yoke);
-    const yokeLed = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 10, 32), glowBlue);
-    yokeLed.position.set(0.14, -0.19, side * 0.36);
+
+    const yokeBezel = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.014, 10, 32), brushedAlloy));
+    yokeBezel.position.set(0.14, -0.19, side * 0.355);
+    armGroup.add(yokeBezel);
+
+    const yokeLed = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.013, 10, 32), glowCyan);
+    yokeLed.position.set(0.14, -0.19, side * 0.358);
     armGroup.add(yokeLed);
   }
 
   /* ======================================================================== */
-  /*  4. SCULPTED CURVED CONTOURED FOREARM WITH VIOLET & CYAN LIGHT SEAMS      */
+  /*  4. SCULPTED CURVED FOREARM WITH RECESSED VIOLET-TO-CYAN CONDUITS        */
   /* ======================================================================== */
   const FORE_LEN = 5.6;
   const foreOffset = 0.36;
 
-  // Inner dark anodized titanium mechanical endoskeleton cylinder visible through armored slots
   const innerCore = shadowed(new THREE.Mesh(makeSculptedForearmShell(FORE_LEN, 0, Math.PI * 2), titaniumDark));
   innerCore.scale.multiplyScalar(0.93);
   innerCore.position.set(foreOffset, -0.19, 0);
   armGroup.add(innerCore);
 
-  // Upper & camera-side glossy pearl-white ceramic sculpted armor cowling
   const upperCowling = shadowed(
     new THREE.Mesh(makeSculptedForearmShell(FORE_LEN * 0.88, -Math.PI * 0.35, Math.PI * 1.48), ceramicWhite),
   );
   upperCowling.position.set(foreOffset, -0.19, 0);
   armGroup.add(upperCowling);
 
-  // Brushed chrome structural compression ribs encircling the forearm
-  for (const frac of [0.12, 0.42, 0.72]) {
+  for (const frac of [0.10, 0.36, 0.66]) {
     const xPos = foreOffset + FORE_LEN * frac;
-    const rad = THREE.MathUtils.lerp(0.37, 0.62, frac);
-    const rib = shadowed(new THREE.Mesh(new THREE.TorusGeometry(rad, 0.028, 12, 48), brushedAlloy));
+    const rad = THREE.MathUtils.lerp(0.37, 0.61, frac);
+    const rib = shadowed(new THREE.Mesh(new THREE.TorusGeometry(rad, 0.026, 12, 48), brushedAlloy));
     rib.rotation.y = Math.PI / 2;
     rib.scale.set(1.04, 0.88, 1);
     rib.position.set(xPos, -0.19, 0);
     armGroup.add(rib);
   }
 
-  // Iconic dark mechanical mid-forearm ring collar (matches deep recessed seam in reference!)
-  const midCollar = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.59, 0.48, 40), titaniumDark));
+  const midCollar = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.58, 0.44, 40), titaniumDark));
   midCollar.rotation.z = Math.PI / 2;
-  midCollar.scale.set(1, 0.88, 1.04);
-  midCollar.position.set(foreOffset + FORE_LEN * 0.76, -0.19, 0);
+  midCollar.scale.set(1, 0.88, 1.05);
+  midCollar.position.set(foreOffset + FORE_LEN * 0.74, -0.19, 0);
   armGroup.add(midCollar);
 
-  // Sweeping contoured fiber-optic light lines along the sculpted forearm shell
   const forearmProfileR = (t: number) => THREE.MathUtils.lerp(0.36, 0.63, Math.pow(t, 0.82));
   const makeForearmLightCurve = (phi0: number, phi1: number, t0: number, t1: number, wave: number) => {
     const pts: THREE.Vector3[] = [];
@@ -447,61 +553,58 @@ export function createRoboticHand(): RoboticHand {
       const x = foreOffset + t * FORE_LEN;
       const phi = THREE.MathUtils.lerp(phi0, phi1, s) + Math.sin(s * Math.PI * 1.5) * wave;
       const r = forearmProfileR(t) + 0.015;
-      pts.push(new THREE.Vector3(x, -0.19 + Math.sin(phi) * r * 0.88, Math.cos(phi) * r * 1.04));
+      pts.push(new THREE.Vector3(x, -0.19 + Math.sin(phi) * r * 0.88, Math.cos(phi) * r * 1.05));
     }
     return new THREE.CatmullRomCurve3(pts);
   };
 
-  // Signature neon violet-magenta primary forearm accent line (matches reference image & video!)
+  // Prominent violet-magenta & electric-cyan conduits starting right near the wrist so they gleam clearly in the chasm!
   const violetLine = new THREE.Mesh(
-    new THREE.TubeGeometry(makeForearmLightCurve(0.24, -0.32, 0.06, 0.84, 0.14), 80, 0.022, 8, false),
+    new THREE.TubeGeometry(makeForearmLightCurve(0.18, -0.28, 0.02, 0.82, 0.12), 80, 0.020, 8, false),
     glowViolet,
   );
   armGroup.add(violetLine);
 
-  // Companion electric-cyan upper ridge line & deep-blue lower seam line
   const cyanLine = new THREE.Mesh(
-    new THREE.TubeGeometry(makeForearmLightCurve(0.88, 0.64, 0.05, 0.82, 0.06), 72, 0.015, 8, false),
+    new THREE.TubeGeometry(makeForearmLightCurve(0.84, 0.62, 0.02, 0.80, 0.06), 72, 0.014, 8, false),
     glowCyan,
   );
   armGroup.add(cyanLine);
 
   const blueLine = new THREE.Mesh(
-    new THREE.TubeGeometry(makeForearmLightCurve(-0.55, -0.78, 0.12, 0.80, 0.05), 64, 0.013, 8, false),
+    new THREE.TubeGeometry(makeForearmLightCurve(-0.52, -0.76, 0.04, 0.78, 0.05), 64, 0.012, 8, false),
     glowBlue,
   );
   armGroup.add(blueLine);
 
   /* ======================================================================== */
-  /*  5. ARTICULATION & LIGHTING API                                           */
+  /*  5. ARTICULATION & PHYSICAL EMISSIVE API                                  */
   /* ======================================================================== */
   let currentExtension = 1;
 
   const setExtension = (e: number) => {
     currentExtension = clamp01(e);
     for (const j of joints) {
-      // Progressive mechanical wave: index -> middle -> ring -> pinky -> thumb, proximal -> distal
       const delay = j.fingerIdx * 0.055 + j.segIdx * 0.095;
       const u = easeInOutCubic(clamp01((currentExtension - delay) / 0.62));
       j.group.rotation.z = THREE.MathUtils.lerp(-j.curl, j.restArch, u);
     }
-    // Thumb opens outward toward the camera with realistic opposition
     const ut = easeInOutCubic(clamp01((currentExtension - 0.12) / 0.72));
     thumbBase.rotation.y = THREE.MathUtils.lerp(-0.18, 0.42, ut);
     thumbBase.rotation.x = THREE.MathUtils.lerp(-0.38, -0.06, ut);
     thumbBase.rotation.z = THREE.MathUtils.lerp(-0.22, 0.06, ut);
   };
 
-  const glowEntries: [THREE.MeshBasicMaterial, THREE.Color, number][] = [
-    [glowCyan, CYAN, 1.15],
-    [glowBlue, BLUE, 1.1],
-    [glowViolet, VIOLET, 1.15],
+  const glowEntries: [THREE.MeshStandardMaterial, number][] = [
+    [glowCyan, 1.45],
+    [glowBlue, 1.38],
+    [glowViolet, 1.55],
   ];
 
   const setGlow = (g: number, time: number) => {
-    const pulse = 1 + Math.sin(time * 2.1) * 0.06 * g;
-    for (const [mat, base, gain] of glowEntries) {
-      mat.color.copy(base).multiplyScalar((0.35 + g * gain) * pulse);
+    const pulse = 1 + Math.sin(time * 2.0) * 0.05 * g;
+    for (const [mat, maxGain] of glowEntries) {
+      mat.emissiveIntensity = (0.35 + g * maxGain) * pulse;
     }
   };
 
@@ -528,6 +631,7 @@ export function createRoboticHand(): RoboticHand {
     setExtension,
     setGlow,
     getDebugState,
-    reach: 3.12,
+    textures: [normalMap, roughnessMap],
+    reach: 2.98,
   };
 }
