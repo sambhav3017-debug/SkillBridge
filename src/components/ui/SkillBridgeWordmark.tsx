@@ -36,7 +36,7 @@ export function SkillBridgeWordmark({
   if (!resolvedBridgeClass) {
     switch (portal) {
       case "landing":
-        resolvedBridgeClass = "text-[#007BA7] dark:text-[#D41514] transition-colors duration-200 group-hover:text-[#00688F] dark:group-hover:text-[#FF2D2D]";
+        resolvedBridgeClass = "text-[#0284C7] dark:text-[#00E5FF] transition-colors duration-200 group-hover:text-[#007BA7] dark:group-hover:text-[#70F0FF]";
         break;
       case "student":
       case "industry":

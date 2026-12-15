@@ -1,75 +1,93 @@
 "use client";
 
-import React from "react";
-import CinematicBridgeHero3D from "./CinematicBridgeHero3D";
+import React, { useEffect, useRef, useState } from "react";
+import type { HeroSceneHandle } from "./bridge3d/scene";
 
 /**
- * HeroStage: Houses the photorealistic 3D WebGL experience for the SkillBridge Hero Section
- * ("The Hand That Becomes Your Bridge"), backed by art-directed daylight and blue-hour
- * environmental horizon photography and a balanced left-column readability scrim.
+ * HeroStage
+ * ---------------------------------------------------------------------------
+ * Real-time Three.js WebGL 3D stage for the SkillBridge Hero experience:
+ *  - Pastel blue / lavender / pink / warm peach sunrise sky shader & CC0 HDRI IBL
+ *  - Solid PBR-textured dark granite floating cliffs + real 3D photogrammetry ferns
+ *  - Distant reflective glass futuristic skyline + elevated curved skyway
+ *  - Sculpted glossy white-ceramic & dark-titanium bionic hand emerging diagonally
+ *    from the central chasm, articulating all 5 fingers, and locking into a bridge
+ *  - Real 65-bone rigged GLB human driven by THREE.AnimationMixer + Mixamo walk/idle
+ *    clips, smoothly transforming from casual student wear to tailored business attire
  */
 export default function HeroStage() {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<HeroSceneHandle | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    let cancelled = false;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    // Optional deterministic timeline hooks (?heroTime=9.0&heroPaused=1)
+    const params = new URLSearchParams(window.location.search);
+    const tParam = params.get("heroTime");
+    const startTime =
+      tParam !== null && !Number.isNaN(Number(tParam)) ? Math.max(0, Number(tParam)) : undefined;
+    const paused = params.get("heroPaused") === "1";
+
+    import("./bridge3d/scene").then(({ createHeroScene }) => {
+      if (cancelled || !mountRef.current) return;
+      sceneRef.current = createHeroScene(mountRef.current, {
+        reducedMotion: mq.matches,
+        startTime,
+        paused,
+        onReady: () => {
+          if (!cancelled) setReady(true);
+        },
+      });
+    });
+
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      sceneRef.current?.setReducedMotion(e.matches);
+    };
+    mq.addEventListener("change", onMotionChange);
+
+    return () => {
+      cancelled = true;
+      mq.removeEventListener("change", onMotionChange);
+      sceneRef.current?.dispose();
+      sceneRef.current = null;
+    };
+  }, []);
+
   return (
     <div
-      className="hero-stage absolute inset-0 overflow-hidden pointer-events-none select-none bg-[#1c2b3e] dark:bg-[#080808] transition-colors duration-500"
+      className="hero-stage absolute inset-0 overflow-hidden pointer-events-none select-none bg-[#c8d9f2]"
       aria-hidden="true"
     >
-      {/* Light Mode Photorealistic Daylight Sky & Valley Horizon Plate (4K Ultra-HD Responsive) */}
-      <picture className="pointer-events-none absolute inset-0 w-full h-full opacity-95 dark:opacity-0 transition-opacity duration-700">
-        <source
-          type="image/avif"
-          srcSet="/hero/env-daylight-sky-1080.avif 1080w, /hero/env-daylight-sky-1920.avif 1920w, /hero/env-daylight-sky-4k.avif 3840w"
-          sizes="100vw"
-        />
-        <source
-          type="image/webp"
-          srcSet="/hero/env-daylight-sky-1080.webp 1080w, /hero/env-daylight-sky-1920.webp 1920w, /hero/env-daylight-sky-4k.webp 3840w"
-          sizes="100vw"
-        />
-        <img
-          src="/hero/env-daylight-sky.jpg"
-          alt=""
-          width={3840}
-          height={2160}
-          fetchPriority="high"
-          decoding="async"
-          className="w-full h-full object-cover object-center"
-        />
-      </picture>
-
-      {/* Dark Mode Photorealistic Blue-Hour Twilight Sky & Gorge Horizon Plate (4K Ultra-HD Responsive) */}
-      <picture className="pointer-events-none absolute inset-0 w-full h-full opacity-0 dark:opacity-90 transition-opacity duration-700">
-        <source
-          type="image/avif"
-          srcSet="/hero/env-evening-sky-1080.avif 1080w, /hero/env-evening-sky-1920.avif 1920w, /hero/env-evening-sky-4k.avif 3840w"
-          sizes="100vw"
-        />
-        <source
-          type="image/webp"
-          srcSet="/hero/env-evening-sky-1080.webp 1080w, /hero/env-evening-sky-1920.webp 1920w, /hero/env-evening-sky-4k.webp 3840w"
-          sizes="100vw"
-        />
-        <img
-          src="/hero/env-evening-sky.jpg"
-          alt=""
-          width={3840}
-          height={2160}
-          fetchPriority="high"
-          decoding="async"
-          className="w-full h-full object-cover object-center"
-        />
-      </picture>
-
-      {/* Interactive 3D Canvas Slot */}
+      {/* Smooth pastel sky fallback while WebGL & GLB models initialize */}
       <div
-        id="hero-media-slot"
-        className="hero-media-slot absolute inset-0 w-full h-full overflow-hidden pointer-events-auto"
-      >
-        <CinematicBridgeHero3D />
-      </div>
+        className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-0" : "opacity-100"}`}
+        style={{
+          background:
+            "linear-gradient(180deg, #88b2ea 0%, #c6d7f3 44%, #f2cedf 74%, #fbe2cb 100%)",
+        }}
+      />
 
-      {/* Left-Column Readability Scrim (Desktop: Left gradient; Mobile: Top gradient) */}
-      <div className="hero-grade pointer-events-none absolute inset-0 z-[2]" />
+      {/* Live Three.js WebGL 3D Canvas Mount */}
+      <div
+        ref={mountRef}
+        id="skillbridge-hero-3d-canvas"
+        className="absolute inset-0 w-full h-full"
+      />
+
+      {/* Ultra-light left-edge readability veil (preserves full vibrancy of the 3D scene) */}
+      <div
+        className="pointer-events-none absolute inset-0 z-[1]"
+        style={{
+          background:
+            "linear-gradient(90deg, rgba(226,238,254,0.28) 0%, rgba(226,238,254,0.12) 26%, rgba(226,238,254,0) 44%)",
+        }}
+      />
     </div>
   );
 }

@@ -20,6 +20,7 @@ import Logo, { SkillBridgeWordmark } from "./Logo";
 import GlobalSearchModal from "@/components/search/GlobalSearchModal";
 import SettingsModal from "@/components/settings/SettingsModal";
 import { KeyboardShortcutsModal } from "@/components/ui/KeyboardShortcutsModal";
+import ThemeToggle from "@/components/theme/ThemeToggle";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 type ActivePanel = "settings" | "search" | "shortcuts" | null;
@@ -87,17 +88,22 @@ export default function Header() {
             className="group flex items-center gap-2 sm:gap-3 rounded-xl px-1 sm:px-2 py-1.5 outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-sb-cyan hover:opacity-95 active:scale-[0.98] bg-transparent border-0 shadow-none backdrop-blur-none min-w-0"
             aria-label={t.header.homeAria}
           >
-            <div className="t-stagger-loop-icon transition-transform duration-300 group-hover:scale-105 shrink-0 flex items-center">
+            <div className="transition-transform duration-300 group-hover:scale-105 shrink-0 flex items-center">
               <Logo size={32} />
             </div>
             <SkillBridgeWordmark
-              className="text-[1.12rem] xs:text-[1.24rem] sm:text-[1.38rem] truncate"
+              className="text-[1.12rem] xs:text-[1.24rem] sm:text-[1.38rem] truncate [&>span]:!text-[#0B1528]"
               portal="landing"
+              variant="static"
             />
           </Link>
 
-          {/* Action Controls: Apple iOS-inspired Refined Search & Settings */}
+          {/* Action Controls: Theme Toggle, Settings & Spotlight Search */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div className="hidden sm:block">
+              <ThemeToggle compact />
+            </div>
+
             {/* Website Settings Button & Anchored Side Popover */}
             <div className="relative">
               <button
@@ -109,15 +115,15 @@ export default function Header() {
                 aria-controls="settings-popover-panel"
                 aria-label={t.header.settings}
                 title={t.header.settingsBtnTitle}
-                className={`group grid h-8 w-8 sm:h-10 sm:w-10 place-items-center rounded-full border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D41514]/60 ${
+                className={`group grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A8FF]/60 ${
                   activePanel === "settings"
-                    ? "bg-black/[0.08] text-slate-900 border-black/[0.18] dark:bg-white/[0.12] dark:text-white dark:border-white/[0.22] dark:ring-1 dark:ring-[#D41514]/50 shadow-xs"
-                    : "bg-black/[0.04] hover:bg-black/[0.07] text-slate-700 hover:text-slate-900 border-black/[0.06] dark:bg-white/[0.06] dark:hover:bg-white/[0.09] dark:text-[#CDCBCA] dark:hover:text-white dark:border-white/[0.08]"
+                    ? "bg-black/[0.08] text-slate-900 border-black/[0.18] dark:bg-white/[0.12] dark:text-white dark:border-white/[0.22] dark:ring-1 dark:ring-[#00E5FF]/50 shadow-xs"
+                    : "bg-white/75 hover:bg-white text-slate-700 hover:text-slate-900 border-slate-200/80 dark:bg-[#0A1019]/75 dark:hover:bg-[#0E1724] dark:text-[#A8B8C9] dark:hover:text-white dark:border-white/[0.12] backdrop-blur-md"
                 }`}
               >
                 <Settings
                   size={15}
-                  className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:size-[17px] ${
+                  className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:size-[16px] ${
                     activePanel === "settings" ? "rotate-90 text-slate-900 dark:text-white" : "group-hover:rotate-45"
                   }`}
                 />
@@ -142,15 +148,15 @@ export default function Header() {
                 aria-controls="search-popover-panel"
                 aria-label={t.header.search}
                 title={t.header.searchBtnTitle}
-                className={`group grid h-8 w-8 sm:h-10 sm:w-10 place-items-center rounded-full border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D41514]/60 ${
+                className={`group grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A8FF]/60 ${
                   activePanel === "search"
-                    ? "bg-black/[0.08] text-slate-900 border-black/[0.18] dark:bg-white/[0.12] dark:text-white dark:border-white/[0.22] dark:ring-1 dark:ring-[#D41514]/50 shadow-xs"
-                    : "bg-black/[0.04] hover:bg-black/[0.07] text-slate-700 hover:text-slate-900 border-black/[0.06] dark:bg-white/[0.06] dark:hover:bg-white/[0.09] dark:text-[#CDCBCA] dark:hover:text-white dark:border-white/[0.08]"
+                    ? "bg-black/[0.08] text-slate-900 border-black/[0.18] dark:bg-white/[0.12] dark:text-white dark:border-white/[0.22] dark:ring-1 dark:ring-[#00E5FF]/50 shadow-xs"
+                    : "bg-white/75 hover:bg-white text-slate-700 hover:text-slate-900 border-slate-200/80 dark:bg-[#0A1019]/75 dark:hover:bg-[#0E1724] dark:text-[#A8B8C9] dark:hover:text-white dark:border-white/[0.12] backdrop-blur-md"
                 }`}
               >
                 <Search
                   size={15}
-                  className="transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 sm:size-[17px]"
+                  className="transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 sm:size-[16px]"
                 />
               </button>
 

@@ -1,60 +1,28 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
+import { ArrowRight, Play } from "lucide-react";
 import HeroStage from "./hero/HeroStage";
-import { ArrowRight, LogIn } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-
-/**
- * Smooth cinematic ease-in-out with a subtle, controlled damped spring settle
- * at the tail (max ~1.2% overshoot) matching SkillBridge's expressive motion language.
- */
-function easeCinematicSpring(t: number): number {
-  if (t <= 0) return 0;
-  if (t >= 1) return 1;
-  if (t < 0.78) {
-    // Smooth quintic ease-in-out up to 78% progress
-    const u = t / 0.78;
-    const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-    return eased * 0.96;
-  }
-  // Controlled damped spring settle from 0.96 -> 1.012 -> 1.0
-  const s = (t - 0.78) / 0.22;
-  const decay = Math.exp(-5.2 * s);
-  return 1 - 0.04 * decay * Math.cos(Math.PI * 1.35 * s);
-}
 
 export default function Hero() {
   const { t } = useLanguage();
   const scrollRafRef = useRef<number | null>(null);
 
-  const handleScrollToEcosystem = (e: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleExplorePlatform = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    const section = document.getElementById("ecosystem");
-    if (!section) return;
+    const target = document.getElementById("opportunity");
+    if (!target) return;
 
-    // Cancel any in-flight programmatic scroll
     if (scrollRafRef.current !== null) {
       cancelAnimationFrame(scrollRafRef.current);
       scrollRafRef.current = null;
     }
 
-    // Compute layout offsetTop (unaffected by CSS entrance transforms like translate3d(0, 36px, 0))
-    const heading = (section.querySelector("h2") as HTMLElement | null) || section;
-    let layoutTop = 0;
-    let node: HTMLElement | null = heading;
-    while (node) {
-      layoutTop += node.offsetTop;
-      node = node.offsetParent as HTMLElement | null;
-    }
+    const targetTop = Math.max(0, target.getBoundingClientRect().top + window.pageYOffset - 24);
+    window.history.pushState(null, "", "#opportunity");
 
-    const isMobile = window.innerWidth < 768;
-    const topBreathingRoom = isMobile ? 36 : 48;
-    const targetTop = Math.max(0, layoutTop - topBreathingRoom);
-
-    window.history.pushState(null, "", "#ecosystem");
-
-    // Respect OS prefers-reduced-motion
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       window.scrollTo({ top: targetTop, behavior: "auto" });
       return;
@@ -62,49 +30,20 @@ export default function Hero() {
 
     const startY = window.pageYOffset;
     const deltaY = targetTop - startY;
-    if (Math.abs(deltaY) < 2) {
-      window.scrollTo(0, targetTop);
-      return;
-    }
-
-    const duration = Math.min(1250, Math.max(850, Math.abs(deltaY) * 0.42));
+    const duration = Math.min(1100, Math.max(700, Math.abs(deltaY) * 0.45));
     let startTime: number | null = null;
 
-    const cancelOnUserInput = () => {
-      if (scrollRafRef.current !== null) {
-        cancelAnimationFrame(scrollRafRef.current);
-        scrollRafRef.current = null;
-      }
-      cleanupListeners();
-    };
-
-    const cleanupListeners = () => {
-      window.removeEventListener("wheel", cancelOnUserInput);
-      window.removeEventListener("touchstart", cancelOnUserInput);
-      window.removeEventListener("keydown", cancelOnUserInput);
-    };
-
-    window.addEventListener("wheel", cancelOnUserInput, { passive: true, once: true });
-    window.addEventListener("touchstart", cancelOnUserInput, { passive: true, once: true });
-    window.addEventListener("keydown", cancelOnUserInput, { passive: true, once: true });
-
-    const step = (timestamp: number) => {
-      if (startTime === null) startTime = timestamp;
-      const elapsed = timestamp - startTime;
-      const progress = Math.min(1, elapsed / duration);
-      const eased = easeCinematicSpring(progress);
-
+    const step = (ts: number) => {
+      if (startTime === null) startTime = ts;
+      const p = Math.min(1, (ts - startTime) / duration);
+      const eased = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
       window.scrollTo({ top: startY + deltaY * eased, behavior: "instant" as ScrollBehavior });
-
-      if (progress < 1) {
+      if (p < 1) {
         scrollRafRef.current = requestAnimationFrame(step);
       } else {
-        window.scrollTo({ top: targetTop, behavior: "instant" as ScrollBehavior });
         scrollRafRef.current = null;
-        cleanupListeners();
       }
     };
-
     scrollRafRef.current = requestAnimationFrame(step);
   };
 
@@ -112,94 +51,80 @@ export default function Hero() {
     <section
       id="home"
       aria-labelledby="hero-title"
-      className="relative w-full overflow-hidden min-h-screen min-h-[100dvh] flex flex-col justify-start lg:justify-center pt-[11.5vh] sm:pt-[13.5vh] lg:pt-[18vh] pb-16 sm:pb-20 lg:pb-24 select-none"
+      className="relative w-full overflow-hidden min-h-screen min-h-[100dvh] flex flex-col justify-start pt-[12vh] sm:pt-[14vh] lg:pt-[15vh] pb-16 sm:pb-20 select-none"
     >
-      {/* 3D Cinematic Interactive Hero Experience ("The Hand That Becomes Your Bridge") */}
+      {/* Real-Time Animated 3D Robotic Hand Bridge & Rigged Human Journey */}
       <HeroStage />
 
-      {/* Main Hero Content: Left Column Headline & Narrative */}
-      <div className="relative z-10 mx-auto w-full max-w-[1400px] px-4 xs:px-6 sm:px-10 lg:px-16 pointer-events-none">
-        <div className="max-w-[26rem] sm:max-w-[32rem] lg:max-w-[35rem] pointer-events-auto">
-          {/* Eyebrow */}
+      {/* Main Hero Content: Positioned cleanly in the upper-left open pastel sky above the cliff */}
+      <div className="relative z-10 mx-auto w-full max-w-[1400px] px-5 xs:px-6 sm:px-10 lg:px-14 pointer-events-none">
+        <div className="max-w-[24rem] sm:max-w-[31rem] lg:max-w-[33rem] pointer-events-auto">
+          {/* Eyebrow: LEARN / GROW / GET PLACED */}
           <div
             id="hero-eyebrow"
-            className="rise d1 inline-flex items-center gap-1.5 sm:gap-2 tracking-[0.2em] sm:tracking-[0.22em] text-[0.68rem] sm:text-[0.8rem] font-semibold uppercase text-slate-600 dark:text-[#8E8C8B] select-none"
+            className="rise d1 inline-flex items-center gap-2 sm:gap-2.5 tracking-[0.22em] sm:tracking-[0.25em] text-[0.68rem] sm:text-[0.76rem] font-semibold uppercase text-[#475569] select-none"
           >
             <span>{t.hero.eyebrow1}</span>
-            <span className="opacity-45">/</span>
+            <span className="opacity-50">/</span>
             <span>{t.hero.eyebrow2}</span>
-            <span className="opacity-45">/</span>
-            <span className="text-[#D41514] dark:text-[#D41514] font-bold">
+            <span className="opacity-50">/</span>
+            <span className="text-[#334155] font-semibold">
               {t.hero.eyebrow3}
             </span>
           </div>
 
-          {/* Headline: 'Your Skills.' and 'Our Bridge.' */}
+          {/* Two-Line Main Heading: 'Your Skills.' and 'Our Bridge.' */}
           <h1
             id="hero-title"
-            className="rise d2 mt-3 sm:mt-4 lg:mt-5 text-[clamp(2.05rem,5.2vw,5.15rem)] font-[800] leading-[1.04] tracking-[-0.038em]"
+            className="rise d2 mt-3 sm:mt-4 text-[clamp(2.25rem,4.9vw,4.75rem)] font-[800] leading-[1.04] tracking-[-0.038em]"
           >
-            <span className="block text-[#0F172A] dark:text-[#CDCBCA]">
+            <span className="block text-[#0B1528]">
               {t.hero.titleLine1}
             </span>
-            <span className="block mt-1 sm:mt-1.5">
-              <span className="text-[#0F172A] dark:text-[#CDCBCA]">
-                {t.hero.titleLine2Our}
-              </span>{" "}
-              <span className="inline-block text-transparent bg-clip-text bg-gradient-to-r from-[#005F85] via-[#007BA7] to-[#0284C7] dark:from-[#00A8FF] dark:via-[#00E5FF] dark:to-[#70F0FF] dark:drop-shadow-[0_0_16px_rgba(0,229,255,0.24)]">
-                {t.hero.titleLine2Bridge}
+            <span className="block mt-1 pb-1">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#0284C7] via-[#5B46F5] to-[#EC4899]">
+                {t.hero.titleLine2Our} {t.hero.titleLine2Bridge}
               </span>
             </span>
           </h1>
 
-          {/* Supporting Text */}
-          <p
-            id="hero-description"
-            className="rise d3 mt-3.5 sm:mt-5 lg:mt-6 text-sm sm:text-base lg:text-lg leading-relaxed text-slate-700 dark:text-[#8E8C8B] max-w-[30rem]"
-          >
-            A complete ecosystem to learn, build and grow — from college to career.
-          </p>
-
-          {/* Hero CTA Stack: Primary Explore Opportunity + Secondary Login */}
-          <div className="rise d4 mt-5 sm:mt-7 lg:mt-9 flex flex-col items-start gap-3 sm:gap-3.5">
-            <a
+          {/* Side-by-Side Pill CTA Buttons: Get Started & Explore Platform */}
+          <div className="rise d3 mt-6 sm:mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
+            <Link
               id="hero-btn-primary"
-              href="#ecosystem"
-              onClick={handleScrollToEcosystem}
-              className="btn btn-crimson group px-5 py-2.5 sm:px-6 sm:py-3.5 text-sm sm:text-base font-medium inline-flex items-center gap-2 cursor-pointer"
-              aria-label="Explore Opportunity: Scroll down to Three Words, One Unified Network"
+              href="/student/signup"
+              className="group inline-flex h-11 sm:h-12 items-center justify-center gap-2.5 rounded-full px-6 sm:px-7 text-sm sm:text-[0.95rem] font-semibold bg-gradient-to-r from-[#0284C7] via-[#6366F1] to-[#EC4899] text-white shadow-[0_10px_26px_-6px_rgba(99,102,241,0.5)] hover:brightness-105 active:scale-[0.985] transition-all duration-200 whitespace-nowrap"
             >
-              <span>Explore Opportunity</span>
+              <span>Get Started</span>
               <ArrowRight
                 size={16}
-                className="transition-transform duration-150 group-hover:translate-x-0.5 text-current"
+                className="transition-transform duration-150 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
-            </a>
+            </Link>
 
             <a
-              id="hero-btn-login"
-              href="#ecosystem"
-              onClick={handleScrollToEcosystem}
-              className="btn group px-5 py-2.5 sm:px-6 sm:py-3 text-sm sm:text-base font-medium inline-flex items-center gap-2 cursor-pointer backdrop-blur-md border border-[#007BA7]/45 bg-white/85 text-[#00688F] hover:border-[#007BA7] hover:bg-white hover:text-[#005070] hover:shadow-[0_6px_18px_-4px_rgba(0,123,167,0.28)] dark:border-[#00E5FF]/45 dark:bg-[#0A1019]/75 dark:text-[#E0F7FF] dark:hover:border-[#00E5FF]/85 dark:hover:bg-[#0E1724]/90 dark:hover:text-[#70F0FF] dark:hover:shadow-[0_0_22px_-4px_rgba(0,229,255,0.38)] active:scale-[0.985] transition-all duration-200"
-              aria-label="Login: Scroll down to choose Student, Academia, or Industry portal"
+              id="hero-btn-explore"
+              href="#opportunity"
+              onClick={handleExplorePlatform}
+              className="group inline-flex h-11 sm:h-12 items-center justify-center gap-2.5 rounded-full px-6 sm:px-7 text-sm sm:text-[0.95rem] font-semibold border border-[#C7D2FE]/90 bg-white/88 text-[#0F172A] hover:bg-white hover:border-[#6366F1]/60 backdrop-blur-md shadow-[0_6px_20px_-6px_rgba(15,23,42,0.12)] active:scale-[0.985] transition-all duration-200 whitespace-nowrap cursor-pointer"
             >
-              <LogIn
-                size={16}
-                className="transition-transform duration-150 group-hover:translate-x-0.5 text-[#007BA7] dark:text-[#00E5FF]"
+              <span>Explore Platform</span>
+              <Play
+                size={14}
+                className="transition-transform duration-150 group-hover:translate-x-0.5 text-[#0284C7]"
                 aria-hidden="true"
               />
-              <span>Login</span>
             </a>
           </div>
         </div>
       </div>
 
-      {/* Multi-Stop Atmospheric Color Grading Transition into Next Section */}
+      {/* Subtle compact bottom lip transition (keeps cliffs, chasm clouds & robotic arm crisp) */}
       <div
         id="hero-bottom-transition"
         aria-hidden="true"
-        className="hero-bottom-color-grade pointer-events-none absolute inset-x-0 bottom-0 h-28 sm:h-36 lg:h-44 z-[5]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 sm:h-14 z-[5] bg-gradient-to-b from-transparent to-[#F8FAFC]/85 dark:to-[#05070B]/85"
       />
     </section>
   );

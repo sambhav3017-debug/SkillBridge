@@ -11,9 +11,9 @@ import CinematicFooter from "@/components/landing/cinematic/CinematicFooter";
 
 export default function Home() {
   return (
-    <div className="landing-page-root relative flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A] dark:bg-[#080808] dark:text-[#CDCBCA] transition-colors duration-500">
+    <div className="landing-page-root relative flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A] dark:bg-[#05070B] dark:text-[#F2F7FC] transition-colors duration-500">
       <Header />
-      <main id="home" className="relative flex-1 bg-[#F8FAFC] dark:bg-[#080808] transition-colors duration-500">
+      <main id="home" className="relative flex-1 bg-[#F8FAFC] dark:bg-[#05070B] transition-colors duration-500">
         {/* Cinematic Hero Section with Robotic Hand Bridge & Continuous Animation (Preserved 100%) */}
         <Hero />
 

@@ -3,6 +3,7 @@
 import React, { useState, useRef, useCallback, useEffect, memo } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { ScrollSection } from "./ScrollSection";
 import { GraduationCap, Building2, Briefcase, ArrowRight, CheckCircle2 } from "lucide-react";
 import { SpinningCounter } from "@/components/ui/SpinningCounter";
@@ -211,7 +212,7 @@ const PillarCard = memo(function PillarCard({
     : "border-2 border-[#FF2D95] dark:border-[#FF2D95] bg-white dark:bg-[#080808] ring-1 ring-[#FF2D95]/30 dark:ring-[#FF2D95]/40 shadow-[0_16px_36px_-12px_rgba(255,45,149,0.35)]";
 
   const defaultSurface =
-    "border border-slate-200/80 dark:border-[rgba(205,203,202,0.12)] bg-white/95 dark:bg-[#080808] shadow-[0_4px_16px_-8px_rgba(0,0,0,0.08)] dark:shadow-none";
+    "border border-slate-200/90 dark:border-white/[0.10] bg-white/95 dark:bg-[#0A1019] shadow-[0_4px_16px_-8px_rgba(15,23,42,0.08)] dark:shadow-none";
 
   return (
     <button
@@ -354,23 +355,34 @@ const PillarCard = memo(function PillarCard({
 });
 
 export function SectionEcosystem() {
-  const [selectedPillar, setSelectedPillar] = useState<PillarId>("students");
+  const router = useRouter();
+  const [selectedPillar, setSelectedPillar] = useState<PillarId | null>(null);
   const [hoveredPillar, setHoveredPillar] = useState<PillarId | null>(null);
 
-  // Active showcase panel displays either hovered pillar or selected pillar
-  const activeId = hoveredPillar || selectedPillar;
+  // Active showcase panel displays either hovered pillar, selected pillar, or defaults to Students
+  const activeId = hoveredPillar || selectedPillar || "students";
   const activeData = PILLARS.find((p) => p.id === activeId) || PILLARS[0];
 
-  const handleSelectPillar = useCallback((id: PillarId) => {
-    setSelectedPillar(id);
-    const panel = document.getElementById("ecosystem-content-panel");
-    if (panel) {
-      const rect = panel.getBoundingClientRect();
-      if (rect.bottom > window.innerHeight || rect.top < 80) {
-        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  const handleSelectPillar = useCallback(
+    (id: PillarId) => {
+      if (selectedPillar === id) {
+        const target = PILLARS.find((p) => p.id === id);
+        if (target) {
+          router.push(target.href);
+        }
+        return;
       }
-    }
-  }, []);
+      setSelectedPillar(id);
+      const panel = document.getElementById("ecosystem-content-panel");
+      if (panel) {
+        const rect = panel.getBoundingClientRect();
+        if (rect.bottom > window.innerHeight || rect.top < 80) {
+          panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+    },
+    [selectedPillar, router]
+  );
 
   const handleHoverPillar = useCallback((id: PillarId) => {
     setHoveredPillar(id);
@@ -458,7 +470,7 @@ export function SectionEcosystem() {
                 }`}
               >
                 Three Words,{" "}
-                <span className="font-editorial text-transparent bg-clip-text bg-gradient-to-r from-[#007BA7] via-[#743BFF] to-[#FF2D95] dark:from-[#19B8E6] dark:via-[#B57CFF] dark:to-[#FF2D95]">
+                <span className="font-editorial text-transparent bg-clip-text bg-gradient-to-r from-[#005F85] via-[#0284C7] to-[#0EA5E9] dark:from-[#00A8FF] dark:via-[#00E5FF] dark:to-[#70F0FF]">
                   One Unified Network
                 </span>
               </h2>
@@ -472,7 +484,7 @@ export function SectionEcosystem() {
               </p>
             </div>
 
-            {/* 3 Interactive Pillar Selector Cards: Compact, Balanced, Deep Black Surfaces */}
+            {/* 3 Interactive Pillar Selector Cards */}
             <div
               role="tablist"
               aria-label="SkillBridge Network Pillars"
@@ -485,7 +497,7 @@ export function SectionEcosystem() {
                 <PillarCard
                   key={pillar.id}
                   pillar={pillar}
-                  isHovered={hoveredPillar === pillar.id}
+                  isHovered={hoveredPillar === pillar.id || selectedPillar === pillar.id}
                   onSelect={() => handleSelectPillar(pillar.id)}
                   onHover={() => handleHoverPillar(pillar.id)}
                   onLeave={handleLeavePillar}

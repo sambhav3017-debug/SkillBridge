@@ -18,10 +18,10 @@ export default function SectionClosingCta() {
             className="pointer-events-none absolute inset-0 -z-10 flex items-center justify-center overflow-hidden"
           >
             {/* Ambient Radial Gradient Halo */}
-            <div className="h-[500px] w-[800px] rounded-full bg-gradient-to-t from-[#007BA7]/20 via-[#743BFF]/20 to-[#D81B7A]/20 blur-[120px] dark:from-[#19B8E6]/25 dark:via-[#B57CFF]/25 dark:to-[#FF2D95]/25" />
+            <div className="h-[500px] w-[800px] rounded-full bg-gradient-to-t from-[#0284C7]/15 via-[#00A8FF]/15 to-[#00E5FF]/15 blur-[120px] dark:from-[#00A8FF]/20 dark:via-[#00E5FF]/20 dark:to-[#70F0FF]/15" />
 
             {/* Perspective Horizon Sun / Glow */}
-            <div className="absolute bottom-0 h-40 w-full bg-gradient-to-t from-blue-500/10 via-transparent to-transparent" />
+            <div className="absolute bottom-0 h-40 w-full bg-gradient-to-t from-[#00A8FF]/10 via-transparent to-transparent" />
 
             {/* Horizon Converging Grid Lines */}
             <svg
@@ -29,31 +29,31 @@ export default function SectionClosingCta() {
               preserveAspectRatio="none"
               viewBox="0 0 1000 300"
             >
-              <line x1="500" y1="0" x2="0" y2="300" stroke="#19B8E6" strokeWidth="1.5" />
-              <line x1="500" y1="0" x2="200" y2="300" stroke="#19B8E6" strokeWidth="1" />
-              <line x1="500" y1="0" x2="380" y2="300" stroke="#B57CFF" strokeWidth="1.5" />
-              <line x1="500" y1="0" x2="500" y2="300" stroke="#FF2D95" strokeWidth="2" strokeDasharray="4 4" />
-              <line x1="500" y1="0" x2="620" y2="300" stroke="#B57CFF" strokeWidth="1.5" />
-              <line x1="500" y1="0" x2="800" y2="300" stroke="#19B8E6" strokeWidth="1" />
-              <line x1="500" y1="0" x2="1000" y2="300" stroke="#19B8E6" strokeWidth="1.5" />
+              <line x1="500" y1="0" x2="0" y2="300" stroke="#0284C7" strokeWidth="1.5" />
+              <line x1="500" y1="0" x2="200" y2="300" stroke="#00A8FF" strokeWidth="1" />
+              <line x1="500" y1="0" x2="380" y2="300" stroke="#00E5FF" strokeWidth="1.5" />
+              <line x1="500" y1="0" x2="500" y2="300" stroke="#70F0FF" strokeWidth="2" strokeDasharray="4 4" />
+              <line x1="500" y1="0" x2="620" y2="300" stroke="#00E5FF" strokeWidth="1.5" />
+              <line x1="500" y1="0" x2="800" y2="300" stroke="#00A8FF" strokeWidth="1" />
+              <line x1="500" y1="0" x2="1000" y2="300" stroke="#0284C7" strokeWidth="1.5" />
             </svg>
           </div>
 
           {/* Heading */}
           <h2
-            className={`scroll-reveal scroll-delay-1 mx-auto max-w-4xl text-3xl sm:text-5xl lg:text-6xl font-semibold tracking-[-0.035em] text-[#161B2E] dark:text-[#CDCBCA] ${
+            className={`scroll-reveal scroll-delay-1 mx-auto max-w-4xl text-3xl sm:text-5xl lg:text-6xl font-semibold tracking-[-0.035em] text-[#0F172A] dark:text-[#F2F7FC] ${
               inView ? "is-in-view" : ""
             }`}
           >
             {t.closingCta.titleLine1}{" "}
-            <span className="font-editorial block mt-1 sm:mt-2 text-transparent bg-clip-text bg-gradient-to-r from-[#007BA7] via-[#743BFF] to-[#D81B7A] dark:from-[#19B8E6] dark:via-[#B57CFF] dark:to-[#FF2D95]">
+            <span className="font-editorial block mt-1 sm:mt-2 text-transparent bg-clip-text bg-gradient-to-r from-[#005F85] via-[#0284C7] to-[#0EA5E9] dark:from-[#00A8FF] dark:via-[#00E5FF] dark:to-[#70F0FF]">
               {t.closingCta.titleLine2}
             </span>
           </h2>
 
           {/* Description */}
           <p
-            className={`scroll-reveal scroll-delay-2 mx-auto mt-6 max-w-2xl text-base sm:text-lg leading-relaxed text-[#434D62] dark:text-[#8E8C8B] ${
+            className={`scroll-reveal scroll-delay-2 mx-auto mt-6 max-w-2xl text-base sm:text-lg leading-relaxed text-[#475569] dark:text-[#A8B8C9] ${
               inView ? "is-in-view" : ""
             }`}
           >
@@ -69,7 +69,7 @@ export default function SectionClosingCta() {
             <Link
               href="/student/signup"
               id="closing-cta-btn-primary"
-              className="btn btn-crimson group px-6 py-3 text-sm font-medium"
+              className="group inline-flex h-11 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold bg-gradient-to-r from-[#0284C7] to-[#00A8FF] text-white dark:from-[#00A8FF] dark:to-[#00E5FF] dark:text-[#05070B] shadow-[0_6px_20px_-4px_rgba(0,168,255,0.4)] hover:brightness-105 transition-all"
             >
               <span>{t.closingCta.primaryBtn}</span>
               <ArrowRight size={16} className="transition-transform duration-150 group-hover:translate-x-0.5 text-current" aria-hidden="true" />

@@ -10,7 +10,7 @@ export default function CinematicFooter() {
   const { t } = useLanguage();
 
   return (
-    <footer className="relative border-t border-neutral-200/80 bg-neutral-50/60 dark:border-[rgba(205,203,202,0.12)] dark:bg-[#080808] transition-colors duration-500">
+    <footer className="relative border-t border-neutral-200/80 bg-neutral-50/60 dark:border-white/[0.10] dark:bg-[#05070B] transition-colors duration-500">
       <div className="mx-auto max-w-[1400px] px-5 sm:px-8 lg:px-12 py-16 sm:py-20">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-10 lg:gap-8">
           {/* Brand Column (2 cols) */}
@@ -31,7 +31,7 @@ export default function CinematicFooter() {
             <div className="flex flex-col gap-1.5 pt-1">
               <a
                 href="mailto:support@skillbridge.edu"
-                className="inline-flex items-center gap-2 text-xs text-[#596579] dark:text-[#8E8C8B] hover:text-[#007BA7] dark:hover:text-[#D41514] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sb-cyan rounded-md"
+                className="inline-flex items-center gap-2 text-xs text-[#596579] dark:text-[#A8B8C9] hover:text-[#0284C7] dark:hover:text-[#00E5FF] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sb-cyan rounded-md"
                 aria-label="Email SkillBridge Support at support@skillbridge.edu"
               >
                 <Mail size={13} className="shrink-0" />
@@ -39,7 +39,7 @@ export default function CinematicFooter() {
               </a>
               <a
                 href="tel:+18005550199"
-                className="inline-flex items-center gap-2 text-xs text-[#596579] dark:text-[#8E8C8B] hover:text-[#007BA7] dark:hover:text-[#D41514] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sb-cyan rounded-md"
+                className="inline-flex items-center gap-2 text-xs text-[#596579] dark:text-[#A8B8C9] hover:text-[#0284C7] dark:hover:text-[#00E5FF] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sb-cyan rounded-md"
                 aria-label="Call SkillBridge at +1 (800) 555-0199"
               >
                 <Phone size={13} className="shrink-0" />
