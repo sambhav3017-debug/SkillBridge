@@ -154,7 +154,7 @@ export const translations: Record<Language, Translations> = {
       titleLine2Our: "Our",
       titleLine2Bridge: "Bridge.",
       description:
-        "Students, colleges and companies on one platform. Learn on real projects, get feedback from people who do the work, and get hired for what you build.",
+        "Work on real industry projects, get reviewed by mentors and faculty, and get hired for what you build.",
       getStarted: "Get Started",
       watchStory: "Watch the story",
     },
@@ -301,7 +301,7 @@ export const translations: Record<Language, Translations> = {
       titleLine2Our: "हमारा",
       titleLine2Bridge: "सेतु।",
       description:
-        "छात्र, कॉलेज और कंपनियाँ — एक ही प्लेटफॉर्म पर। असली प्रोजेक्ट्स पर सीखें, अनुभवी लोगों से फीडबैक पाएं, और अपने काम के दम पर नौकरी पाएं।",
+        "असली इंडस्ट्री प्रोजेक्ट्स पर काम करें, मेंटर्स से फीडबैक पाएं, और अपने काम के दम पर नौकरी पाएं।",
       getStarted: "शुरू करें",
       watchStory: "कहानी देखें",
     },

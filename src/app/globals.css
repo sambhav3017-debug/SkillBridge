@@ -2296,6 +2296,12 @@ input[type="search"]::-webkit-search-results-decoration {
   color: #A7B0BE;
 }
 
+/* Keep Hero subheadline crisp dark slate over the bright sunrise 3D sky in both themes */
+[data-theme="dark"] .landing-page-root #hero-description,
+.dark .landing-page-root #hero-description {
+  color: #1E293B !important;
+}
+
 .landing-page-root .sliding-glass-pill.is-active {
   background: #FFFFFF !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;

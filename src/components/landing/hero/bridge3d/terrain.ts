@@ -30,22 +30,22 @@ export interface CliffConfig {
 export const LEFT_CLIFF: CliffConfig = {
   rimX: -0.85,
   outerX: -10.8,
-  zMin: -2.6,
-  zMax: 2.45,
-  depth: 9.4,
+  zMin: -2.4,
+  zMax: 1.88,
+  depth: 9.8,
   gapDir: 1,
-  rimRetreat: 2.35,
+  rimRetreat: 2.45,
   seed: 3.1,
 };
 
 export const RIGHT_CLIFF: CliffConfig = {
   rimX: 2.52,
   outerX: 11.6,
-  zMin: -2.7,
-  zMax: 2.55,
-  depth: 9.4,
+  zMin: -2.5,
+  zMax: 1.94,
+  depth: 9.8,
   gapDir: -1,
-  rimRetreat: 2.85,
+  rimRetreat: 2.9,
   seed: 8.7,
 };
 
@@ -99,10 +99,10 @@ function buildSolidCliffGeometry(cfg: CliffConfig): THREE.BufferGeometry {
     return { x, y: y + yOff, z };
   };
 
-  const cDeep = new THREE.Color("#4a4542");
-  const cGranite = new THREE.Color("#7d756e");
-  const cWarm = new THREE.Color("#8f7e6f");
-  const cMoss = new THREE.Color("#465b2b");
+  const cDeep = new THREE.Color("#484d56");
+  const cGranite = new THREE.Color("#797c82");
+  const cWarm = new THREE.Color("#8b837b");
+  const cMoss = new THREE.Color("#4a6430");
   const tmp = new THREE.Color();
 
   for (let v = 0; v <= segV; v++) {
@@ -271,13 +271,13 @@ export function createTerrain(quality: "high" | "low", pathZ: number, onUpdate?:
   const cliffMat = new THREE.MeshStandardMaterial({
     map: cliffDiff,
     normalMap: cliffNor,
-    normalScale: new THREE.Vector2(1.45, 1.45),
+    normalScale: new THREE.Vector2(1.55, 1.55),
     roughnessMap: cliffRough,
-    roughness: 0.92,
+    roughness: 0.9,
     metalness: 0.04,
     vertexColors: true,
-    color: new THREE.Color("#968e88"),
-    envMapIntensity: 0.72,
+    color: new THREE.Color("#a8acb4"),
+    envMapIntensity: 0.8,
   });
 
   // Structural cliff cores (smooth tangent-mapped granite, zero low-poly icosahedron balls!)
@@ -404,19 +404,25 @@ export function createTerrain(quality: "high" | "low", pathZ: number, onUpdate?:
     gltfLoader.loadAsync(url).catch(() => null);
 
   const ready = Promise.all([
-    // 1. Laser-scanned vertical cliff rock faces (rock_face_01) framing foreground chasm walls
+    // 1. Laser-scanned vertical cliff rock faces (rock_face_01) cladding the full visible front & chasm cliff walls
     safeLoad("/models/nature/rock_face_01/rock_face_01_1k.gltf").then((gltf) => {
       if (!gltf) return;
-      const faces = extractCenteredVariants(gltf.scene, { tint: new THREE.Color("#736d68") });
+      const faces = extractCenteredVariants(gltf.scene, { tint: new THREE.Color("#96989d") });
       if (!faces.length) return;
       const proto = faces[0];
 
+      // Positioned in front of the recessed structural core (zMax = 1.88..1.94) so real laser-scanned
+      // fractured granite spans from y = -3.8 up to the top grass lip (y ~ 0.0) without showing a smooth drum!
       const wallPlacements: [number, number, number, number, number, number, number, number, number][] = [
-        [-2.85, -3.55, 2.32, 1.05, 1.05, 0.95, 0.04, 0.18, -0.03],
-        [-5.45, -3.95, 2.52, 1.25, 1.18, 1.05, 0.02, 0.08, 0.02],
-        [-1.38, -3.55, 1.48, 0.76, 0.98, 0.76, 0.05, 0.92, -0.06],
-        [4.85, -3.68, 2.38, -1.08, 1.06, 0.96, 0.03, -0.16, 0.03],
-        [7.25, -4.05, 2.52, -1.25, 1.18, 1.05, 0.02, -0.06, -0.02],
+        // Left cliff camera-facing & chasm-facing granite slabs
+        [-2.75, -3.52, 2.24, 1.04, 1.04, 0.98, 0.03, 0.14, -0.02],
+        [-5.35, -3.65, 2.38, 1.24, 1.12, 1.04, 0.02, 0.06, 0.02],
+        [-1.36, -3.48, 1.42, 0.76, 1.0, 0.78, 0.04, 0.96, -0.05],
+        [-3.95, -5.25, 2.55, 1.28, 1.16, 1.05, 0.08, 0.12, -0.03],
+        // Right cliff camera-facing & outer chasm granite slabs (clear of forearm tunnel at x=2.3..3.8, y<-0.3)
+        [5.05, -3.55, 2.30, -1.08, 1.06, 0.98, 0.03, -0.14, 0.03],
+        [7.45, -3.72, 2.42, -1.26, 1.14, 1.04, 0.02, -0.05, -0.02],
+        [5.65, -5.30, 2.58, -1.24, 1.15, 1.05, 0.08, -0.10, 0.03],
       ];
 
       for (const [x, y, z, sx, sy, sz, rx, ry, rz] of wallPlacements) {
@@ -429,24 +435,29 @@ export function createTerrain(quality: "high" | "low", pathZ: number, onUpdate?:
       onUpdate?.();
     }),
 
-    // 2. Six distinct laser-scanned mossy photogrammetry boulders (color-matched to dark granite cliffs & clear of forearm!)
+    // 2. Six distinct laser-scanned mossy photogrammetry boulders cladding the upper ledges & cliff shoulders
     safeLoad("/models/nature/rock_moss_set_01/rock_moss_set_01_1k.gltf").then((gltf) => {
       if (!gltf) return;
-      const rocks = extractCenteredVariants(gltf.scene, { tint: new THREE.Color("#6e6b66") });
+      const rocks = extractCenteredVariants(gltf.scene, { tint: new THREE.Color("#8e9296") });
       if (!rocks.length) return;
 
       const boulderPlacements: [number, number, number, number, number, number, number, number][] = [
-        [0, -4.65, -0.45, 1.95, 1.05, 0.35, 0.05, -0.04],
-        [1, -3.05, -0.52, 1.85, 0.78, 1.45, 0.04, -0.05],
-        [3, -1.72, -0.58, 1.52, 0.54, 2.35, 0.04, -0.06],
-        [4, -3.65, -1.55, 2.22, 0.96, 0.85, 0.12, -0.05],
-        [2, -5.95, -0.38, 2.08, 1.18, 2.9, 0.04, 0.03],
-        [5, -2.35, -0.46, -1.45, 0.76, 4.1, -0.04, 0.02],
-        // Right cliff mossy boulders kept strictly right of x = 3.85 so wrist gimbal & forearm stay 100% clear!
-        [1, 4.45, -0.50, 1.85, 0.82, 3.65, 0.05, 0.05],
-        [4, 5.85, -0.42, 1.98, 1.08, 1.15, 0.05, 0.04],
-        [0, 5.15, -1.55, 2.22, 0.98, 2.4, 0.12, 0.05],
-        [3, 4.35, -0.44, -1.48, 0.78, 0.7, -0.04, 0.02],
+        // Left cliff upper granite ledges & mossy shoulder outcrops (breaking up the entire front cliff face)
+        [0, -4.75, -0.52, 1.72, 1.18, 0.35, 0.06, -0.04],
+        [1, -3.15, -0.56, 1.66, 0.96, 1.45, 0.05, -0.05],
+        [3, -1.78, -0.60, 1.48, 0.76, 2.35, 0.04, -0.06],
+        [2, -4.05, -1.55, 2.02, 1.24, 0.92, 0.14, -0.04],
+        [4, -2.38, -1.62, 1.88, 1.08, 2.05, 0.12, -0.05],
+        [5, -5.85, -0.44, 1.88, 1.32, 2.9, 0.05, 0.03],
+        [0, -3.55, -2.55, 2.12, 1.18, 3.8, 0.18, -0.03],
+        [5, -2.35, -0.46, -1.35, 0.78, 4.1, -0.04, 0.02],
+        // Right cliff granite ledges & shoulder outcrops (kept clear of wrist gimbal & forearm emergence!)
+        [1, 4.35, -0.52, 1.66, 0.96, 3.65, 0.05, 0.05],
+        [4, 5.75, -0.46, 1.78, 1.22, 1.15, 0.06, 0.04],
+        [0, 5.15, -1.52, 1.98, 1.22, 2.4, 0.14, 0.05],
+        [2, 6.45, -1.65, 2.08, 1.28, 0.55, 0.12, 0.04],
+        [5, 4.75, -2.48, 2.08, 1.16, 4.4, 0.16, 0.04],
+        [3, 4.35, -0.44, -1.38, 0.78, 0.7, -0.04, 0.02],
       ];
 
       for (const [idx, x, y, z, s, ry, rx, rz] of boulderPlacements) {
@@ -457,23 +468,22 @@ export function createTerrain(quality: "high" | "low", pathZ: number, onUpdate?:
         group.add(inst);
       }
 
-      // Small half-buried rim stones along the camera-facing lip and chasm edge (kept off the walking path)
-      // to break up the smooth plateau outline.
+      // Small half-buried craggy rim stones along the camera-facing lip and chasm edge (kept off the walking path)
       const rRim = rng(4417);
       const rimStones: [number, number][] = [];
-      for (let i = 0; i < (quality === "high" ? 14 : 8); i++) rimStones.push([-5.6 + i * 0.36 + rRim() * 0.2, 2.08 + rRim() * 0.22]);
-      for (let i = 0; i < (quality === "high" ? 10 : 6); i++) rimStones.push([3.1 + i * 0.36 + rRim() * 0.2, 2.18 + rRim() * 0.22]);
-      for (const z of [-1.9, -1.45, -1.0, -0.55, 1.05, 1.5, 1.95]) {
-        rimStones.push([-0.98 - rRim() * 0.14, z]);
-        rimStones.push([2.68 + rRim() * 0.14, z]);
+      for (let i = 0; i < (quality === "high" ? 16 : 9); i++) rimStones.push([-5.6 + i * 0.32 + rRim() * 0.18, 1.62 + rRim() * 0.24]);
+      for (let i = 0; i < (quality === "high" ? 12 : 7); i++) rimStones.push([3.05 + i * 0.34 + rRim() * 0.18, 1.68 + rRim() * 0.24]);
+      for (const z of [-1.7, -1.25, -0.82, 0.95, 1.38, 1.72]) {
+        rimStones.push([-0.96 - rRim() * 0.14, z]);
+        rimStones.push([2.66 + rRim() * 0.14, z]);
       }
       rimStones.forEach(([x, z], i) => {
-        if (Math.abs(z - pathZ) < 0.55 && (x > -1.3 && x < 3.0)) return;
+        if (Math.abs(z - pathZ) < 0.56 && (x > -1.35 && x < 3.05)) return;
         const inst = rocks[(i * 5 + 1) % rocks.length].clone();
-        const s = 0.1 + rRim() * 0.12;
-        inst.position.set(x, -0.1 - rRim() * 0.06, z);
+        const s = 0.14 + rRim() * 0.16;
+        inst.position.set(x, -0.08 - rRim() * 0.06, z);
         inst.scale.setScalar(s);
-        inst.rotation.set((rRim() - 0.5) * 0.4, rRim() * Math.PI * 2, (rRim() - 0.5) * 0.4);
+        inst.rotation.set((rRim() - 0.5) * 0.45, rRim() * Math.PI * 2, (rRim() - 0.5) * 0.45);
         group.add(inst);
       });
       onUpdate?.();

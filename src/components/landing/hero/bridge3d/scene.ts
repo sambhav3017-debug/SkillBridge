@@ -188,7 +188,7 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
   scene.add(contactShadow.mesh);
 
   /* --------------------- cinematic golden-hour lighting ------------------- */
-  const hemi = new THREE.HemisphereLight("#c6defa", "#5c4d42", 0.86);
+  const hemi = new THREE.HemisphereLight("#cfe2fb", "#7a8092", 0.98);
   scene.add(hemi);
 
   // Warm golden sunrise directional key light with tight high-texel-density shadow frustum
@@ -215,9 +215,9 @@ export function createHeroScene(container: HTMLElement, opts: HeroSceneOptions):
   rimLight.position.copy(SUN_DIR).multiplyScalar(28).add(new THREE.Vector3(0, 4.5, 0));
   scene.add(rimLight);
 
-  // Cool sky bounce fill from the left so dark granite crevices retain rich detail
-  const fillLight = new THREE.DirectionalLight("#9ec3f5", 0.52);
-  fillLight.position.set(-9, 5.5, 8.5);
+  // Cool sky bounce fill from the front-left so shadowed granite cliff faces retain rich 3D detail
+  const fillLight = new THREE.DirectionalLight("#aecbf5", 0.72);
+  fillLight.position.set(-6.5, 4.2, 11.5);
   scene.add(fillLight);
 
   const handLight = new THREE.PointLight("#34d4ff", 0, 4.2, 1.7);

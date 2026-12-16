@@ -373,13 +373,13 @@ const PathwayCard = memo(function PathwayCard({
       </div>
 
       {/* Card Footer: Key Metric Pill & Direct Exploration Action */}
-      <div className="relative z-10 mt-4 pt-3 border-t border-slate-200/80 dark:border-white/10 w-full flex items-center justify-between text-xs transition-colors duration-200">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[0.6rem] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      <div className="relative z-10 mt-4 pt-3 border-t border-slate-200/80 dark:border-white/10 w-full flex items-center justify-between gap-2 text-xs transition-colors duration-200">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-[0.6rem] uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0">
             {dest.metricLabel}:
           </span>
           <span
-            className={`font-semibold text-[0.7rem] ${
+            className={`font-semibold text-[0.7rem] truncate ${
               isHovered
                 ? accentTextStyle
                 : "text-[#0F172A] dark:text-[#F5F7FA]"
@@ -394,7 +394,7 @@ const PathwayCard = memo(function PathwayCard({
             e.stopPropagation();
             onNavigate(dest.href);
           }}
-          className={`inline-flex items-center gap-1 font-bold transition-colors duration-200 ${
+          className={`inline-flex shrink-0 items-center gap-1 font-bold transition-colors duration-200 ${
             isHovered
               ? accentTextStyle
               : "text-slate-600 dark:text-slate-300 group-hover:text-[#0F172A] dark:group-hover:text-white"

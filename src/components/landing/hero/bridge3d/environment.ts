@@ -302,16 +302,16 @@ function makeCurtainWallTextures() {
       dCtx.fillRect(x, y, 15, 7);
     }
   }
-  // Horizontal floor-slab spandrels & occasional mechanical louvre floors
+  // Subtle floor-slab spandrel seams (clean architectural glazing, avoiding dark horizontal zebra stripes)
   for (let y = 0; y < h; y += 8) {
-    const isMech = y % 128 === 0;
-    dCtx.fillStyle = isMech ? "rgba(52, 66, 94, 0.62)" : "rgba(58, 74, 104, 0.32)";
-    dCtx.fillRect(0, y, w, isMech ? 4 : 1.5);
+    const isFloorGroup = y % 64 === 0;
+    dCtx.fillStyle = isFloorGroup ? "rgba(88, 108, 140, 0.26)" : "rgba(72, 92, 124, 0.18)";
+    dCtx.fillRect(0, y, w, isFloorGroup ? 2 : 1);
   }
-  // Vertical aluminum Curtain-Wall mullions
+  // Crisp vertical aluminum curtain-wall mullions catching warm sunrise light
   for (let x = 0; x < w; x += 16) {
     const major = x % 64 === 0;
-    dCtx.fillStyle = major ? "rgba(218, 226, 240, 0.55)" : "rgba(64, 80, 112, 0.30)";
+    dCtx.fillStyle = major ? "rgba(244, 238, 232, 0.55)" : "rgba(82, 100, 134, 0.22)";
     dCtx.fillRect(x, 0, major ? 2 : 1, h);
   }
 
@@ -406,16 +406,17 @@ function applyAerialPerspective(
         "#include <dithering_fragment>",
         `#include <dithering_fragment>
          // Lower floors melt completely into the warm sunrise cloud horizon; upper glass catches crisp golden rim
-         // Directional sunrise key: sun-facing facets warm gold, shadow facets cool sky-blue
+         // Directional sunrise key: warm golden-amber sunlit glass facets vs cool lavender-blue shadow facets
          float sunFacing = max(dot(normalize(vCityWorldNormal), normalize(uCitySunDir)), 0.0);
          float skyFacing = clamp(normalize(vCityWorldNormal).y * 0.5 + 0.5, 0.0, 1.0);
-         vec3 keyTint = mix(vec3(0.84, 0.89, 1.0), vec3(1.16, 1.03, 0.88), smoothstep(0.05, 0.75, sunFacing));
-         gl_FragColor.rgb *= keyTint * mix(0.94, 1.04, skyFacing);
-         gl_FragColor.rgb += vec3(1.0, 0.84, 0.62) * pow(sunFacing, 6.0) * 0.08;
-         float hAboveBase = clamp((vCityWorldPos.y - uCityBaseY) / 56.0, 0.0, 1.0);
-         float baseMist = pow(1.0 - smoothstep(0.08, 0.72, hAboveBase), 1.45) * 0.96;
+         vec3 keyTint = mix(vec3(0.78, 0.85, 0.99), vec3(1.24, 1.04, 0.84), smoothstep(0.04, 0.72, sunFacing));
+         gl_FragColor.rgb *= keyTint * mix(0.94, 1.05, skyFacing);
+         gl_FragColor.rgb += vec3(1.0, 0.84, 0.60) * pow(sunFacing, 7.0) * 0.16;
+         // Lower floors dissolve completely into the warm sunrise cloud horizon (even on tall portrait mobile viewports)
+         float hAboveBase = clamp((vCityWorldPos.y - (-54.0)) / 54.0, 0.0, 1.0);
+         float baseMist = pow(1.0 - smoothstep(0.02, 0.68, hAboveBase), 1.35) * 0.98;
          float distMist = clamp((-vCityWorldPos.z - 190.0) / 210.0, 0.0, 1.0) * uHazeStrength;
-         float totalMist = clamp(baseMist + distMist * (1.0 - baseMist * 0.5), 0.0, 0.97);
+         float totalMist = clamp(baseMist + distMist * (1.0 - baseMist * 0.45), 0.0, 0.985);
          gl_FragColor.rgb = mix(gl_FragColor.rgb, uHazeCol, totalMist);`,
       );
   };
@@ -427,7 +428,9 @@ export function createCity(quality: "high" | "low") {
 
   const { diff, nor, em } = makeCurtainWallTextures();
 
-  const baseY = -54;
+  // Deep baseY (-110) prevents skyscraper bases from ever appearing cut off / floating on tall portrait mobile screens!
+  const baseY = -110;
+  const baseDrop = 56;
   const centerX = 114;
   const cityZ = -275;
 
@@ -560,12 +563,12 @@ export function createCity(quality: "high" | "low") {
     group.add(parapet);
   };
 
-  // Curated skyline composition: bases extend deep into the horizon cloud sea while tops stay below header icons
-  buildLandmarkSupertall(centerX + 2, cityZ - 10, 7.6, 92, glassPrimary);
-  buildSailSkyscraper(centerX + 18, cityZ + 4, 6.4, 4.0, 78, -0.35, glassPrimary);
-  buildSailSkyscraper(centerX - 13, cityZ + 10, 5.8, 3.8, 72, 0.42, glassSecondary);
-  buildModernHighRise(centerX - 26, cityZ + 18, 9.4, 7.0, 60, glassSecondary, 0.25);
-  buildModernHighRise(centerX + 32, cityZ + 14, 10.0, 7.4, 65, glassPrimary, 0.75);
+  // Curated skyline composition: bases extend deep into the horizon cloud sea while tops stay at exact sunrise framing
+  buildLandmarkSupertall(centerX + 2, cityZ - 10, 7.6, 92 + baseDrop, glassPrimary);
+  buildSailSkyscraper(centerX + 18, cityZ + 4, 6.4, 4.0, 78 + baseDrop, -0.35, glassPrimary);
+  buildSailSkyscraper(centerX - 13, cityZ + 10, 5.8, 3.8, 72 + baseDrop, 0.42, glassSecondary);
+  buildModernHighRise(centerX - 26, cityZ + 18, 9.4, 7.0, 60 + baseDrop, glassSecondary, 0.25);
+  buildModernHighRise(centerX + 32, cityZ + 14, 10.0, 7.4, 65 + baseDrop, glassPrimary, 0.75);
 
   const r = rng(2026);
   const extraCount = quality === "high" ? 26 : 15;
@@ -574,24 +577,24 @@ export function createCity(quality: "high" | "low") {
     const x = centerX + spread;
     const z = cityZ - 42 + r() * 82;
     const distNorm = Math.min(1, Math.abs(x - centerX) / 70);
-    const ht = 40 + (1 - distNorm * 0.55) * 30 * r();
+    const ht = 40 + baseDrop + (1 - distNorm * 0.55) * 30 * r();
     const mat = z < cityZ ? glassSecondary : glassPrimary;
     const pick = r();
     if (pick > 0.74) {
-      buildSailSkyscraper(x, z, 3.8 + r() * 2.4, 2.4 + r() * 1.6, ht * 1.05, r() * Math.PI, mat);
+      buildSailSkyscraper(x, z, 3.8 + r() * 2.4, 2.4 + r() * 1.6, ht * 1.02, r() * Math.PI, mat);
     } else {
       buildModernHighRise(x, z, 5.2 + r() * 4.4, 4.2 + r() * 3.4, ht, mat, r());
     }
   }
 
-  // Sweeping 3D perspective elevated transit skyway receding smoothly from mid-ground into the downtown core
-  const midViaductY = -13.0;
+  // Sweeping 3D perspective elevated transit skyway curving gracefully into the glowing downtown core
+  const midViaductY = -15.5;
   const viaductPts = [
-    new THREE.Vector3(44, -16.5, -145),
-    new THREE.Vector3(64, -14.8, -178),
-    new THREE.Vector3(88, -12.6, -214),
-    new THREE.Vector3(108, -11.0, -245),
-    new THREE.Vector3(136, -9.5, -278),
+    new THREE.Vector3(58, -18.5, -162),
+    new THREE.Vector3(78, -16.2, -196),
+    new THREE.Vector3(96, -14.0, -230),
+    new THREE.Vector3(110, -12.4, -262),
+    new THREE.Vector3(120, -11.4, -292),
   ];
   const localViaductCurve = new THREE.CatmullRomCurve3(
     viaductPts.map((p) => new THREE.Vector3(p.x, (p.y - midViaductY) / 0.28, p.z)),

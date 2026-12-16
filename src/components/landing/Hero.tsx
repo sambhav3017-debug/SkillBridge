@@ -51,7 +51,7 @@ export default function Hero() {
     <section
       id="home"
       aria-labelledby="hero-title"
-      className="relative w-full overflow-hidden min-h-screen min-h-[100dvh] flex flex-col justify-start pt-[10.5vh] sm:pt-[12vh] lg:pt-[12.5vh] pb-16 sm:pb-20 select-none"
+      className="relative w-full overflow-hidden min-h-screen min-h-[100dvh] flex flex-col justify-start pt-[9.5vh] sm:pt-[10.5vh] lg:pt-[11vh] pb-16 sm:pb-20 select-none"
     >
       {/* Real-Time Animated 3D Robotic Hand Bridge & Rigged Human Journey */}
       <HeroStage />
@@ -76,7 +76,7 @@ export default function Hero() {
           {/* Two-Line Main Heading: 'Your Skills.' and 'Our Bridge.' */}
           <h1
             id="hero-title"
-            className="rise d2 mt-3 sm:mt-4 text-[clamp(2.25rem,4.9vw,4.75rem)] font-[800] leading-[1.04] tracking-[-0.038em]"
+            className="rise d2 mt-2.5 sm:mt-3 text-[clamp(2.25rem,4.7vw,4.55rem)] font-[800] leading-[1.04] tracking-[-0.038em]"
           >
             <span className="block text-[#0B1528]">
               {t.hero.titleLine1}
@@ -88,16 +88,16 @@ export default function Hero() {
             </span>
           </h1>
 
-          {/* Supporting subheadline */}
+          {/* Supporting subheadline — crisp slate ink kept clear of the 3D student & cliff */}
           <p
             id="hero-description"
-            className="rise d3 mt-3 sm:mt-4 max-w-[22rem] sm:max-w-[27rem] text-[0.92rem] sm:text-[1.02rem] leading-[1.55] font-medium text-[#334155]"
+            className="rise d3 mt-2.5 sm:mt-3 max-w-[20.5rem] sm:max-w-[23.5rem] lg:max-w-[24.5rem] text-[0.9rem] sm:text-[0.98rem] leading-[1.52] font-medium !text-[#1E293B]"
           >
             {t.hero.description}
           </p>
 
           {/* Side-by-Side Pill CTA Buttons: Get Started & Explore Platform */}
-          <div className="rise d3 mt-5 sm:mt-6 flex flex-wrap items-center gap-3 sm:gap-4">
+          <div className="rise d3 mt-4 sm:mt-5 flex flex-wrap items-center gap-3 sm:gap-3.5">
             <Link
               id="hero-btn-primary"
               href="/student/signup"
